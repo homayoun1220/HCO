@@ -9,6 +9,10 @@ import aiosqlite
 
 import privacy
 
+# Session modes that belong to the research study. Other modes (lab, and the
+# public self-test) are never mixed into study exports or statistics.
+STUDY_MODES = ("standard", "speed_trial")
+
 DB_PATH = os.environ.get("HCO_DB_PATH", os.path.join(os.path.dirname(__file__), "hco_study.db"))
 
 SCHEMA = """
@@ -249,10 +253,11 @@ async def export_trials_csv(clean_only: bool = False) -> str:
                    t.status, t.created_at, s.mode, t.difficulty, t.seed
             FROM trials t
             JOIN sessions s ON s.id = t.session_id
+            WHERE s.mode IN ('standard', 'speed_trial')
         """
         if clean_only:
             query += """
-            WHERE t.status = 'submitted'
+            AND t.status = 'submitted'
               AND t.session_id IN (
                 SELECT s.id FROM sessions s
                 WHERE s.completed_at IS NOT NULL

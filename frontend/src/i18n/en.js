@@ -1,3 +1,6 @@
+import tasks from './tasks.en'
+import lab from './lab.en'
+
 export default {
   lang: {
     choose: 'Choose your language',
@@ -168,4 +171,6 @@ export default {
     runAgain: 'Run again',
     backToGuide: 'Back to guide',
   },
+  tasks,
+  lab,
 }

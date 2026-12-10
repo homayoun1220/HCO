@@ -6,7 +6,7 @@ import secrets
 import time
 import uuid
 from contextlib import asynccontextmanager
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -70,6 +70,9 @@ class ChallengeIssueRequest(BaseModel):
     session_id: str
     family: str
     trial_index: int
+    # Honoured only in lab sessions (developer playground); otherwise the
+    # server decides the difficulty.
+    difficulty: Optional[int] = None
 
 
 class ChallengeSubmitRequest(BaseModel):
@@ -101,7 +104,7 @@ async def get_solver_baseline():
 
 @app.post("/api/session/start")
 async def session_start(body: SessionStartRequest):
-    if body.mode not in ("standard", "speed_trial"):
+    if body.mode not in ("standard", "speed_trial", "lab"):
         raise HTTPException(status_code=400, detail=f"Unknown mode: {body.mode}")
 
     session_id = str(uuid.uuid4())
@@ -111,6 +114,10 @@ async def session_start(body: SessionStartRequest):
         if body.family not in SPEED_TRIAL_FAMILIES:
             raise HTTPException(status_code=400, detail=f"Unsupported speed trial family: {body.family}")
         block_order = [body.family]
+    elif body.mode == "lab":
+        # Playground for trying every self-test family at any difficulty.
+        # Lab trials are excluded from study exports and statistics.
+        block_order = challenges.for_mode("lab")
     else:
         block_order = FAMILIES.copy()
         random.shuffle(block_order)
@@ -158,7 +165,10 @@ async def challenge_issue(body: ChallengeIssueRequest):
     )
     # The seed comes from the binding tag: reproducible and identity-bound.
     seed = crypto.seed_from_binding_tag(challenge_id)
-    challenge = family.generate(seed, family.default_difficulty)
+    difficulty = family.default_difficulty
+    if session.get("mode") == "lab" and body.difficulty is not None:
+        difficulty = body.difficulty
+    challenge = family.generate(seed, difficulty)
 
     t_issue = time.time()
     delta_resp = challenge.delta_resp
