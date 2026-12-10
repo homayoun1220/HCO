@@ -1,7 +1,9 @@
 """Figure generation for HCO human study paper."""
 
+import argparse
 import os
-from typing import Dict, Optional
+from pathlib import Path
+from typing import Dict, List, Optional
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -9,6 +11,9 @@ import pandas as pd
 import seaborn as sns
 
 from stats import compute_human_stats, compute_solver_stats, load_data
+
+# Automated-solver results written by automated_solver_test.py (read-only here).
+DEFAULT_SOLVER_CSV = Path(__file__).resolve().parent / "solver_results.csv"
 
 plt.rcParams.update({
     "font.family": "serif",
@@ -30,7 +35,10 @@ def plot_success_rates(
     solver_stats: Dict[str, dict],
     output_path: Optional[str] = None,
 ) -> str:
-    """Grouped bar chart: human vs best solver success rate per family."""
+    """Grouped bar chart: human vs best solver success rate per family.
+
+    Families with no solver trials are left without a solver bar.
+    """
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     path = output_path or os.path.join(OUTPUT_DIR, "success_rates.pdf")
 
@@ -38,7 +46,9 @@ def plot_success_rates(
     width = 0.35
 
     human_rates = [human_stats[f]["success_rate"] for f in FAMILIES]
-    solver_rates = [solver_stats[f]["success_rate"] for f in FAMILIES]
+    solver_rates = [
+        solver_stats[f]["success_rate"] if solver_stats[f]["n"] else np.nan for f in FAMILIES
+    ]
 
     fig, ax = plt.subplots(figsize=(6, 4))
     ax.bar(x - width / 2, human_rates, width, label="Human", color="#00d4aa", edgecolor="black", linewidth=0.5)
@@ -131,11 +141,55 @@ def plot_failure_breakdown(
     return path
 
 
-def generate_all_figures(db_path: str, solver_name: str = "baseline") -> Dict[str, str]:
-    """Generate all paper figures from database."""
-    df = load_data(db_path)
+def load_solver_data(csv_path: str) -> pd.DataFrame:
+    """Load automated-solver trials from solver_results.csv.
+
+    Rows are shaped like human trials from the database, with
+    participant_id = "solver_<solver name>", so the plotting and stats helpers
+    can treat both the same way.
+    """
+    raw = pd.read_csv(csv_path)
+    bool_cols = ["correct", "passed", "latency_fail", "correctness_fail"]
+    df = pd.DataFrame(
+        {
+            "participant_id": "solver_" + raw["solver"].astype(str),
+            "family": raw["family"],
+            "latency": pd.to_numeric(raw["latency"], errors="coerce"),
+        }
+    )
+    for col in bool_cols:
+        df[col] = raw[col].astype(str).str.strip().str.lower().eq("true").astype(int)
+    return df
+
+
+def solver_names(df: pd.DataFrame) -> List[str]:
+    ids = df["participant_id"].dropna().astype(str)
+    return sorted({p[len("solver_"):] for p in ids if p.startswith("solver_")})
+
+
+def best_solver_stats(df: pd.DataFrame) -> Dict[str, dict]:
+    """Per family, the stats of the solver with the highest success rate."""
+    per_solver = [compute_solver_stats(df, name) for name in solver_names(df)]
+    best: Dict[str, dict] = {}
+    for family in FAMILIES:
+        candidates = [s[family] for s in per_solver if s[family]["n"]]
+        best[family] = (
+            max(candidates, key=lambda s: s["success_rate"])
+            if candidates
+            else {"n": 0, "success_rate": 0.0}
+        )
+    return best
+
+
+def generate_all_figures(db_path: str, solver_csv: str = str(DEFAULT_SOLVER_CSV)) -> Dict[str, str]:
+    """Generate all paper figures: human data from the database, solver data from the CSV."""
+    human_df = load_data(db_path)
+    human_df = human_df[~human_df["participant_id"].astype(str).str.startswith("solver_")]
+    solver_df = load_solver_data(solver_csv)
+    df = pd.concat([human_df, solver_df], ignore_index=True, sort=False)
+
     human = compute_human_stats(df)
-    solver = compute_solver_stats(df, solver_name)
+    solver = best_solver_stats(df)
 
     return {
         "success_rates": plot_success_rates(human, solver),
@@ -145,9 +199,14 @@ def generate_all_figures(db_path: str, solver_name: str = "baseline") -> Dict[st
 
 
 if __name__ == "__main__":
-    import sys
-
-    db = sys.argv[1] if len(sys.argv) > 1 else "../backend/hco_study.db"
-    paths = generate_all_figures(db)
+    parser = argparse.ArgumentParser(description="Generate HCO study figures.")
+    parser.add_argument("db", nargs="?", default="../backend/hco_study.db", help="study SQLite database")
+    parser.add_argument(
+        "--solver-csv",
+        default=str(DEFAULT_SOLVER_CSV),
+        help="automated solver results (default: analysis/solver_results.csv)",
+    )
+    args = parser.parse_args()
+    paths = generate_all_figures(args.db, args.solver_csv)
     for name, path in paths.items():
         print(f"{name}: {path}")

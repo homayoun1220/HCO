@@ -3,13 +3,25 @@
 ## Technical
 
 - [ ] `docker compose up --build` — all 3 services healthy
-- [ ] `./scripts/smoke_test.py` passes (20 trials via API)
+- [ ] `HCO_ADMIN_PASSWORD=... python3 scripts/smoke_test.py http://localhost:8080` passes (20 trials via API, plus the authenticated export check)
 - [ ] Browser: Landing → Consent → Practice → Study → Debrief
 - [ ] Timer counts down and expires correctly
 - [ ] Microphone permission works (Biometric challenge)
 - [ ] Completion code shown on debrief page
-- [ ] `curl http://localhost:8000/api/admin/export` returns CSV with trials
+- [ ] Admin export returns CSV with trials (needs a token, see below)
 - [ ] `./scripts/backup_db.sh` creates backup file
+
+Admin export from the command line (the endpoint requires a Bearer token):
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8000/api/admin/login \
+  -H 'Content-Type: application/json' \
+  -d "{\"password\": \"$HCO_ADMIN_PASSWORD\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/admin/export -o trials_export.csv
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8000/api/admin/export?clean=true" -o trials_clean.csv
+```
+
+Or log in at `/admin` and use the export buttons.
 
 ## Prolific
 
