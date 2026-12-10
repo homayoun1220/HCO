@@ -69,8 +69,24 @@ def _decode_key(text: str) -> bytes:
         raise ValueError("key must be hex or base64url") from exc
 
 
+def _js_numbers(obj: Any) -> Any:
+    """Integral floats as integers, as JavaScript writes them (12.0 -> 12).
+    A browser that parses and re-serialises a payload turns 12.0 into 12;
+    without this the signature over the round-tripped payload would fail."""
+    if isinstance(obj, float) and obj.is_integer() and abs(obj) < 2**53:
+        return int(obj)
+    if isinstance(obj, dict):
+        return {k: _js_numbers(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_js_numbers(v) for v in obj]
+    return obj
+
+
 def canonical(obj: Any) -> bytes:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("ascii")
+    """Canonical JSON: sorted keys, no spaces, ASCII, integral floats as
+    integers. Stable across a JavaScript JSON.parse/JSON.stringify round trip."""
+    return json.dumps(_js_numbers(obj), sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+                      allow_nan=False).encode("ascii")
 
 
 def content_hash(obj: Any) -> str:

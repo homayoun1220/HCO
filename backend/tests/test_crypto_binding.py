@@ -335,3 +335,26 @@ def test_signatures_are_stored_with_the_trial(issued, client, db_path):
     csig, vsig = conn.execute("SELECT challenge_sig, verdict_sig FROM trials WHERE challenge_id = ?", (ch["challenge_id"],)).fetchone()
     conn.close()
     assert json.loads(csig) == ch["binding"] and json.loads(vsig) == verdict
+
+
+def _as_javascript(obj):
+    """What JSON.parse + JSON.stringify in a browser does to numbers."""
+    return json.loads(json.dumps(obj), parse_float=lambda s: int(float(s)) if float(s).is_integer() else float(s))
+
+
+def test_binding_survives_a_browser_round_trip(client, db_path):
+    s = _start(client)
+    family = s["block_order"][0]
+    ch = _issue(client, s["session_id"], family)
+    assert isinstance(ch["binding"]["payload"]["delta_resp"], float)
+    browser = _as_javascript(ch["binding"])
+    assert isinstance(browser["payload"]["delta_resp"], int)  # 12.0 became 12, as in a browser
+    r = _submit(client, s["session_id"], ch["challenge_id"], browser)
+    assert r.status_code == 200, r.text
+    # and the verdict verifies after the same round trip
+    jwk = client.get("/api/keys").json()["keys"][0]["public_key"]
+    assert crypto.verify_with_public_key(_as_javascript(r.json()["verdict"]), jwk)
+
+
+def test_canonical_form_matches_javascript():
+    assert crypto.canonical({"b": 12.0, "a": [1.5, 2.0, {"c": -3.0}]}) == b'{"a":[1.5,2,{"c":-3}],"b":12}'
