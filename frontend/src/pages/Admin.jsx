@@ -16,6 +16,7 @@ import {
 import AdminAnalytics from '../components/AdminAnalytics'
 import AdminSpeedTrials from '../components/AdminSpeedTrials'
 import AdminHumanAi from '../components/AdminHumanAi'
+import AdminParticipation from '../components/AdminParticipation'
 
 const REFRESH_MS = 15000
 const TABS = [
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'analytics', label: 'Analytics' },
   { id: 'speed-trials', label: 'Speed Trials' },
   { id: 'human-ai', label: 'Human vs AI' },
+  { id: 'participation', label: 'Participation' },
   { id: 'sessions', label: 'Sessions' },
 ]
 
@@ -245,6 +247,11 @@ export default function Admin() {
     return () => clearInterval(id)
   }, [authed, tab, loadSpeedTrials])
 
+  const handleUnauthorized = useCallback(() => {
+    clearAdminToken()
+    setAuthed(false)
+  }, [])
+
   const handleLogout = () => {
     clearAdminToken()
     setAuthed(false)
@@ -435,6 +442,8 @@ export default function Admin() {
         {tab === 'speed-trials' && <AdminSpeedTrials data={speedTrials} />}
 
         {tab === 'human-ai' && <AdminHumanAi data={humanAi} />}
+
+        {tab === 'participation' && <AdminParticipation onUnauthorized={handleUnauthorized} />}
 
         {tab === 'sessions' && (
         <div className="rounded-2xl border border-[#2a2a38] bg-card p-6">

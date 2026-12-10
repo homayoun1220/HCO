@@ -11,6 +11,7 @@ import api_keys
 import challenges
 import db
 import leaderboard
+import participation
 import selftest
 from ratelimit import limiter
 from admin_analytics import build_analytics_report, build_speed_trial_report
@@ -131,3 +132,14 @@ async def admin_revoke_api_client(client_id: str, _: None = Depends(require_admi
     if not await api_keys.revoke_client(client_id):
         raise HTTPException(status_code=404, detail="Unknown or already revoked client")
     return {"revoked": client_id}
+
+
+@router.get("/participation")
+async def admin_participation(
+    windows: int = Query(24, ge=1, le=24 * 31),
+    client_id: Optional[str] = None,
+    _: None = Depends(require_admin),
+):
+    """/v1 participation per window: active identities (identity-windows
+    held), attempts, passes, channel-cap refusals and channel load."""
+    return await participation.metrics(windows, client_id)

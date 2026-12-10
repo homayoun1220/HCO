@@ -76,7 +76,7 @@ Use a separate `HCO_DB_PATH` for development, so that test sessions never mix wi
 
 ## Public API
 
-A versioned REST API for third parties at `/v1`: issue a challenge for one of your users, submit the answer, and get a short-lived signed attestation that the identity was active in a window. API keys are per client and stored hashed. OpenAPI docs at `/v1/docs`. See [docs/PUBLIC_API.md](docs/PUBLIC_API.md).
+A versioned REST API for third parties at `/v1`: issue a challenge for one of your users, submit the answer, and get a short-lived signed attestation that the identity was active in a window. API keys are per client and stored hashed. OpenAPI docs at `/v1/docs`. See [docs/PUBLIC_API.md](docs/PUBLIC_API.md). Participation windows (quota per identity, attempt limit, at most τ identities per solver/session/IP per window, identity-window metrics in the admin **Participation** tab): [docs/PARTICIPATION.md](docs/PARTICIPATION.md).
 
 ## Identity binding
 

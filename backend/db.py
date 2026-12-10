@@ -94,8 +94,21 @@ CREATE TABLE IF NOT EXISTS v1_challenges (
     latency REAL,
     challenge_sig TEXT NOT NULL,
     verdict_sig TEXT,
+    channels TEXT,
     UNIQUE (client_id, identity, window_index, binding_index)
 );
+
+-- One row per (window, channel, identity) a channel has credited (participation.py).
+CREATE TABLE IF NOT EXISTS v1_channel_credits (
+    window_index INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    client_id TEXT NOT NULL,
+    identity TEXT NOT NULL,
+    credited_at REAL NOT NULL,
+    PRIMARY KEY (window_index, kind, channel, client_id, identity)
+);
+CREATE INDEX IF NOT EXISTS idx_v1_credits_channel ON v1_channel_credits (window_index, kind, channel);
 
 CREATE INDEX IF NOT EXISTS idx_v1_identity_window
     ON v1_challenges (client_id, identity, window_index);
@@ -131,6 +144,10 @@ async def _migrate(db: aiosqlite.Connection) -> None:
         await db.execute("ALTER TABLE trials ADD COLUMN window_index INTEGER")
     if "challenge_sig" not in trial_columns:
         await db.execute("ALTER TABLE trials ADD COLUMN challenge_sig TEXT")
+    async with db.execute("PRAGMA table_info(v1_challenges)") as cursor:
+        v1_columns = {row[1] for row in await cursor.fetchall()}
+    if v1_columns and "channels" not in v1_columns:
+        await db.execute("ALTER TABLE v1_challenges ADD COLUMN channels TEXT")
     if "binding_index" not in trial_columns:
         await db.execute("ALTER TABLE trials ADD COLUMN binding_index INTEGER")
     if "verdict_sig" not in trial_columns:
