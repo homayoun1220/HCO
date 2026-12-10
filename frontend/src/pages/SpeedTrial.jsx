@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { issueChallenge, submitChallenge, startSession, completeSession } from '../api'
+import { issueChallenge, submitChallenge, startSession, completeSession, fetchSolverBaseline } from '../api'
 import { isChallengeDataReady } from '../challengeUtils'
 import { isStudyEligible } from '../sessionStorage'
 import Timer from '../components/Timer'
@@ -16,12 +16,6 @@ const SPEED_FAMILIES = [
   { key: 'perceptual', icon: '👁️', ring: 'ring-violet-500/25', bg: 'bg-violet-500/8' },
   { key: 'reasoning', icon: '🔢', ring: 'ring-sky-500/25', bg: 'bg-sky-500/8' },
 ]
-
-// Automated-solver baseline from hco.tex Table 2, same delta_resp deadlines used here.
-const PAPER_BASELINE = {
-  perceptual: { autoMeanLatency: 18.4, deltaResp: 8.0 },
-  reasoning: { autoMeanLatency: 22.1, deltaResp: 12.0 },
-}
 
 function ChallengeSpinner({ label }) {
   return (
@@ -64,6 +58,18 @@ export default function SpeedTrial() {
   const submittingRef = useRef(false)
   const loadRequestRef = useRef(0)
   const resultsRef = useRef([])
+  // Automated-solver baseline computed by the backend from analysis/solver_results.csv
+  const solverBaselineRef = useRef(null)
+
+  useEffect(() => {
+    fetchSolverBaseline()
+      .then(({ data }) => {
+        solverBaselineRef.current = data
+      })
+      .catch(() => {
+        solverBaselineRef.current = null
+      })
+  }, [])
 
   useEffect(() => {
     if (!isStudyEligible()) {
@@ -87,8 +93,11 @@ export default function SpeedTrial() {
       : 0
     const dResp = deltaRespRef.current
     const measuredTauH = meanLatency > 0 ? Math.floor(dResp / meanLatency) : 0
-    const baseline = PAPER_BASELINE[familyRef.current]
-    const autoTauH = baseline ? Math.floor(baseline.deltaResp / baseline.autoMeanLatency) : 0
+    const familyBaseline = solverBaselineRef.current?.families?.[familyRef.current]
+    const baseline = familyBaseline
+      ? { ...familyBaseline.strongest, deltaResp: familyBaseline.delta_resp }
+      : null
+    const autoTauH = baseline ? baseline.auto_tau_h : 0
 
     setSummary({
       family: familyRef.current,
@@ -356,8 +365,9 @@ export default function SpeedTrial() {
           {summary.baseline && (
             <div className="rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm text-gray-300 mb-8 text-left">
               {t('speedTrial.comparison', {
-                autoLatency: summary.baseline.autoMeanLatency.toFixed(1),
-                deltaResp: summary.deltaResp,
+                solver: summary.baseline.solver,
+                autoLatency: summary.baseline.mean_pass_latency.toFixed(1),
+                deltaResp: summary.baseline.deltaResp,
                 autoTauH: summary.autoTauH,
                 tauH: summary.measuredTauH,
               })}

@@ -32,4 +32,6 @@ export const submitChallenge = (sessionId, challengeId, response) =>
 export const completeSession = (sessionId) =>
   api.post('/api/session/complete', { session_id: sessionId })
 
+export const fetchSolverBaseline = () => api.get('/api/solver-baseline')
+
 export default api

@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 import crypto
 import db
+import solver_baseline
 from admin_routes import router as admin_router
 from challenges import attention, biometric, perceptual, reasoning
 
@@ -90,6 +91,12 @@ class SessionCompleteRequest(BaseModel):
 @app.get("/api/health")
 async def health():
     return {"status": "ok", "timestamp": time.time()}
+
+
+@app.get("/api/solver-baseline")
+async def get_solver_baseline():
+    """Automated-solver baseline computed from analysis/solver_results.csv."""
+    return solver_baseline.load_baseline()
 
 
 @app.post("/api/session/start")

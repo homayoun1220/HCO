@@ -1,0 +1,81 @@
+{
+  "source": "analysis/solver_results.csv",
+  "trials": 600,
+  "tau_h_formula": "floor(delta_resp / mean latency of passed trials)",
+  "families": {
+    "perceptual": {
+      "delta_resp": 8.0,
+      "solvers": [
+        {
+          "solver": "claude-sonnet-4-5-20250929",
+          "n": 100,
+          "success_rate": 1.0,
+          "mean_latency": 2.253,
+          "mean_pass_latency": 2.253,
+          "auto_tau_h": 3
+        },
+        {
+          "solver": "gemini-2.5-flash",
+          "n": 100,
+          "success_rate": 0.97,
+          "mean_latency": 3.569,
+          "mean_pass_latency": 3.627,
+          "auto_tau_h": 2
+        },
+        {
+          "solver": "gpt-4o",
+          "n": 100,
+          "success_rate": 0.99,
+          "mean_latency": 2.532,
+          "mean_pass_latency": 2.453,
+          "auto_tau_h": 3
+        }
+      ],
+      "strongest": {
+        "solver": "claude-sonnet-4-5-20250929",
+        "n": 100,
+        "success_rate": 1.0,
+        "mean_latency": 2.253,
+        "mean_pass_latency": 2.253,
+        "auto_tau_h": 3
+      }
+    },
+    "reasoning": {
+      "delta_resp": 12.0,
+      "solvers": [
+        {
+          "solver": "claude-sonnet-4-5-20250929",
+          "n": 100,
+          "success_rate": 0.75,
+          "mean_latency": 1.791,
+          "mean_pass_latency": 1.78,
+          "auto_tau_h": 6
+        },
+        {
+          "solver": "gemini-2.5-flash",
+          "n": 100,
+          "success_rate": 0.78,
+          "mean_latency": 1.501,
+          "mean_pass_latency": 1.316,
+          "auto_tau_h": 9
+        },
+        {
+          "solver": "gpt-4o",
+          "n": 100,
+          "success_rate": 0.78,
+          "mean_latency": 0.951,
+          "mean_pass_latency": 1.003,
+          "auto_tau_h": 11
+        }
+      ],
+      "strongest": {
+        "solver": "gpt-4o",
+        "n": 100,
+        "success_rate": 0.78,
+        "mean_latency": 0.951,
+        "mean_pass_latency": 1.003,
+        "auto_tau_h": 11
+      }
+    }
+  }
+}
