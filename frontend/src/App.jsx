@@ -10,6 +10,8 @@ import Study from './pages/Study'
 import Debrief from './pages/Debrief'
 import Admin from './pages/Admin'
 import Lab from './pages/Lab'
+import SelfTest from './pages/SelfTest'
+import SelfTestResults from './pages/SelfTestResults'
 import { loadSession } from './sessionStorage'
 
 export default function App() {
@@ -73,6 +75,8 @@ export default function App() {
         />
         <Route path="/admin" element={<Admin />} />
         <Route path="/lab" element={<Lab />} />
+        <Route path="/test" element={<SelfTest />} />
+        <Route path="/test/results/:sessionId" element={<SelfTestResults />} />
         <Route path="*" element={<Language />} />
       </Routes>
     </div>

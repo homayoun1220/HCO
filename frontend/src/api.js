@@ -38,3 +38,5 @@ export const completeSession = (sessionId) =>
 export const fetchSolverBaseline = () => api.get('/api/solver-baseline')
 
 export default api
+
+export const fetchSelfTestResults = (sessionId) => api.get(`/api/selftest/results/${encodeURIComponent(sessionId)}`)

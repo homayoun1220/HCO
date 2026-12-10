@@ -5,6 +5,7 @@ import random
 import secrets
 import time
 import uuid
+from datetime import datetime
 from contextlib import asynccontextmanager
 from typing import Any, Dict, Optional
 
@@ -14,6 +15,7 @@ from pydantic import BaseModel
 
 import crypto
 import db
+import selftest
 import solver_baseline
 from admin_routes import router as admin_router
 import challenges
@@ -105,7 +107,7 @@ async def get_solver_baseline():
 
 @app.post("/api/session/start")
 async def session_start(body: SessionStartRequest):
-    if body.mode not in ("standard", "speed_trial", "lab"):
+    if body.mode not in db.DATASET_BY_MODE:
         raise HTTPException(status_code=400, detail=f"Unknown mode: {body.mode}")
 
     session_id = str(uuid.uuid4())
@@ -115,6 +117,10 @@ async def session_start(body: SessionStartRequest):
         if body.family not in SPEED_TRIAL_FAMILIES:
             raise HTTPException(status_code=400, detail=f"Unsupported speed trial family: {body.family}")
         block_order = [body.family]
+    elif body.mode == "self_test":
+        # Public "Test yourself": no Prolific fields are kept.
+        body.prolific_pid = body.study_id = ""
+        block_order = selftest.make_schedule(random.Random(secrets.randbits(64)))
     elif body.mode == "lab":
         # Playground for trying every self-test family at any difficulty.
         # Lab trials are excluded from study exports and statistics.
@@ -132,11 +138,14 @@ async def session_start(body: SessionStartRequest):
         mode=body.mode,
     )
 
-    return {
+    result = {
         "session_id": session_id,
         "block_order": block_order,
         "participant_id": participant_id,
     }
+    if body.mode == "self_test":
+        result["time_limit_s"] = selftest.DURATION_S
+    return result
 
 
 @app.post("/api/challenge/issue")
@@ -158,6 +167,16 @@ async def challenge_issue(body: ChallengeIssueRequest):
     if body.family not in session.get("block_order", []):
         raise HTTPException(status_code=400, detail=f"Family not part of this session: {body.family}")
     family = challenges.get(body.family)
+
+    if session.get("mode") == "self_test":
+        # The schedule is fixed at session start; trials must follow it in
+        # order, and no new trial starts after the time limit.
+        schedule = session["block_order"]
+        issued = await db.count_issued_trials(body.session_id)
+        if body.trial_index != issued or body.trial_index >= len(schedule) or schedule[issued] != body.family:
+            raise HTTPException(status_code=409, detail="Out of schedule")
+        if _elapsed(session) > selftest.DURATION_S + selftest.GRACE_S:
+            raise HTTPException(status_code=409, detail="Time is up")
 
     window_id = f"{body.session_id}:{body.family}:{body.trial_index}"
     nonce = crypto.generate_nonce(window_id)
@@ -258,7 +277,37 @@ async def session_complete(body: SessionCompleteRequest):
     await db.complete_session(body.session_id)
     score = await db.get_session_score(body.session_id)
 
-    return {
-        "completion_code": COMPLETION_CODE,
-        "score": score,
-    }
+    result = {"score": score}
+    # The Prolific completion code is only for study participants.
+    if session.get("dataset", "study") == "study":
+        result["completion_code"] = COMPLETION_CODE
+    return result
+
+
+def _elapsed(session: Dict[str, Any]) -> float:
+    started = datetime.fromisoformat(session["started_at"])
+    return time.time() - started.timestamp()
+
+
+@app.get("/api/selftest/results/{session_id}")
+async def selftest_results(session_id: str):
+    """Results of a public self-test: per family and overall accuracy, speed,
+    tau_h, percentile among other completed self-tests, and the AI baseline.
+    Contains no identifiers beyond the (random) session id."""
+    session = await db.get_session(session_id)
+    if session is None or session.get("dataset") != "public":
+        raise HTTPException(status_code=404, detail="Self-test not found")
+    if not session.get("completed_at"):
+        if _elapsed(session) < selftest.DURATION_S:
+            raise HTTPException(status_code=409, detail="Self-test still running")
+        await db.complete_session(session_id)
+
+    trials = await db.get_session_trials(session_id)
+    summary = selftest.summarize(trials, session["block_order"])
+    selftest.compare(summary, selftest.ai_baseline())
+    others = await db.public_session_scores(exclude_session_id=session_id)
+    summary["overall"]["percentile"] = selftest.percentile(summary["overall"]["score"], others)
+    summary["overall"]["peers"] = len(others)
+    summary["min_peers"] = selftest.MIN_PEERS
+    summary["duration_s"] = selftest.DURATION_S
+    return summary
