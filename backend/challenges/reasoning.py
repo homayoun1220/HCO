@@ -21,8 +21,10 @@ def generate_challenge() -> Tuple[Dict[str, Any], Dict[str, Any]]:
     elif seq_type == "fibonacci":
         a = random.randint(1, 8)
         b = random.randint(1, 8)
+        # Each term is the sum of the previous two:
+        # a, b, a+b, a+2b -> next = (a+b) + (a+2b) = 2a+3b
         sequence = [a, b, a + b, a + 2 * b]
-        correct_answer = a + 3 * b
+        correct_answer = 2 * a + 3 * b
     else:  # square
         start = random.randint(1, 5)
         sequence = [
