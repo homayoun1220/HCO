@@ -18,6 +18,7 @@ from pydantic import BaseModel
 import crypto
 import db
 import leaderboard
+import public_api
 import selftest
 import windows
 import solver_baseline
@@ -67,6 +68,9 @@ app.add_middleware(
 )
 
 app.include_router(admin_router)
+
+# Versioned third-party API, with its own OpenAPI docs at /v1/docs.
+app.mount("/v1", public_api.v1)
 
 
 class SessionStartRequest(BaseModel):
