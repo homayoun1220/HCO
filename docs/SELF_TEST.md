@@ -89,3 +89,26 @@ family:
 - accuracy by difficulty level;
 - the best AI result and gap = human median tau_h - AI tau_h (positive
   means humans ahead).
+
+## Seed-only storage
+
+Self-test and lab trials do not store the challenge payload. The row
+holds `seed`, `difficulty`, the answer trace (`response_raw`) and a marker
+in `challenge_data`: `{"storage": "seed", "family_version": N, "sha256": ...}`.
+That is under 200 bytes, instead of the 2-70 KB of images, frames and
+answers per trial.
+
+`challenges/storage.py` rebuilds the challenge with
+`family.generate(seed, difficulty)` at submit time, or for analysis. It
+checks the family version and the SHA-256 fingerprint of the complete
+challenge, and raises `RebuildMismatch` rather than verifying against a
+different challenge. A submit that hits a mismatch gets a 409.
+
+**When changing a generator, or upgrading Pillow or numpy:** bump the
+family's `version`. Older trials can then still be read through their
+seed, but they no longer verify silently.
+`tests/test_seed_storage.py` checks that rebuilds are identical for every
+family, difficulty and seed, including across processes with different
+PYTHONHASHSEED values.
+
+Study sessions are unchanged: they store the full payload.

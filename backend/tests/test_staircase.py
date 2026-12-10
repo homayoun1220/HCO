@@ -1,13 +1,12 @@
 """Adaptive difficulty: 2-up/1-down staircase replayed from trial history."""
 
-import json
 import math
 import random
-import sqlite3
 
 import pytest
 
 import challenges
+from tests.conftest import private_challenge
 from challenges.staircase import DEFAULT, Staircase
 
 FAM = challenges.get("odd_one_out")  # levels 1-5
@@ -74,10 +73,7 @@ def test_lab_auto_difficulty_climbs_and_falls(client, db_path):
 
     def play(i, right):
         body = _issue(client, sid, "stroop", i)
-        con = sqlite3.connect(db_path)
-        stored = con.execute("SELECT challenge_data FROM trials WHERE challenge_id=?", (body["challenge_id"],)).fetchone()
-        con.close()
-        idx = json.loads(stored[0])["correct_index"]
+        idx = private_challenge(db_path, body["challenge_id"])["correct_index"]
         choice = idx if right else (idx + 1) % len(body["challenge_data"]["options"])
         client.post("/api/challenge/submit",
                     json={"session_id": sid, "challenge_id": body["challenge_id"], "response": {"choice": choice}})

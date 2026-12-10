@@ -45,17 +45,22 @@ def admin_headers(admin_configured):
 
 
 def private_challenge(db_path, challenge_id):
-    """Read the stored (private) challenge data, as the verifier sees it."""
+    """The challenge data the verifier sees (rebuilt from the seed for
+    seed-only trials)."""
     import json
+
+    from challenges import storage
 
     conn = sqlite3.connect(db_path)
     try:
-        row = conn.execute(
-            "SELECT challenge_data FROM trials WHERE challenge_id = ?", (challenge_id,)
+        family, seed, difficulty, data = conn.execute(
+            "SELECT family, seed, difficulty, challenge_data FROM trials WHERE challenge_id = ?", (challenge_id,)
         ).fetchone()
     finally:
         conn.close()
-    return json.loads(row[0])
+    return storage.stored_challenge(
+        {"family": family, "seed": seed, "difficulty": difficulty, "challenge_data": json.loads(data)}
+    )
 
 
 def correct_response(family, data):

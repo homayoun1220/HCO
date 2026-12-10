@@ -6,6 +6,7 @@ import sqlite3
 import pytest
 
 import leaderboard
+from tests.conftest import private_challenge
 import selftest
 
 CONTROLLED = ["reasoning", "stroop", "odd_one_out", "mental_rotation", "shape_count"]
@@ -26,10 +27,7 @@ def _play(client, db_path, n_right, n_total=5, complete=True):
     for i in range(n_total):
         fam = s["block_order"][i]
         body = client.post("/api/challenge/issue", json={"session_id": sid, "family": fam, "trial_index": i}).json()
-        con = sqlite3.connect(db_path)
-        stored = json.loads(con.execute("SELECT challenge_data FROM trials WHERE challenge_id=?",
-                                        (body["challenge_id"],)).fetchone()[0])
-        con.close()
+        stored = private_challenge(db_path, body["challenge_id"])
         answer = challenges.get(fam).reference_answer(stored) if i < n_right else {"choice": -1, "answer": "x"}
         client.post("/api/challenge/submit", json={"session_id": sid, "challenge_id": body["challenge_id"],
                                                    "response": answer})
