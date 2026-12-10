@@ -17,6 +17,7 @@ import db
 import solver_baseline
 from admin_routes import router as admin_router
 from challenges import attention, biometric, perceptual, reasoning
+from privacy import redact_response
 
 FAMILIES = ["perceptual", "reasoning", "attention", "biometric"]
 TRIALS_PER_FAMILY = 5
@@ -215,7 +216,8 @@ async def challenge_submit(body: ChallengeSubmitRequest):
         passed=passed,
         latency_fail=latency_fail,
         correctness_fail=correctness_fail,
-        response_raw=body.response,
+        # Verified above with the full response; never persist raw audio.
+        response_raw=redact_response(body.response),
     )
 
     return {
