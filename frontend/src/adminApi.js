@@ -86,3 +86,8 @@ export async function fetchHumanAiGap() {
   const { data } = await adminClient().get('/api/admin/human-ai-gap')
   return data
 }
+
+export async function fetchAdminParticipation(windows = 24) {
+  const { data } = await adminClient().get('/api/admin/participation', { params: { windows } })
+  return data
+}

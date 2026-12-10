@@ -14,6 +14,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import re
 import secrets
 import time
 from typing import Any, Dict, List, Optional
@@ -27,6 +28,7 @@ import api_keys
 import challenges
 import crypto
 import db
+import participation
 import windows
 from challenges import storage
 from ratelimit import limiter
@@ -40,7 +42,6 @@ ATTESTATION_TYP = "hco-attestation+jwt"
 EXCLUDED_FAMILIES = frozenset(
     f.strip() for f in os.environ.get("HCO_V1_EXCLUDED_FAMILIES", "biometric").split(",") if f.strip()
 )
-MIN_PASSED = int(os.environ.get("HCO_V1_MIN_PASSED", "1"))
 IDENTITY_PATTERN = r"^[A-Za-z0-9._:@\-]{1,128}$"
 
 DESCRIPTION = """
@@ -109,21 +110,22 @@ async def _row(tag: str) -> Optional[Dict[str, Any]]:
             return dict(row) if row else None
 
 
-async def passed_in_window(client_id: str, identity: str, window: int) -> int:
-    async with aiosqlite.connect(db.DB_PATH) as conn:
-        async with conn.execute(
-            "SELECT COUNT(*) FROM v1_challenges WHERE client_id = ? AND identity = ? AND window_index = ? AND accepted = 1",
-            (client_id, identity, window),
-        ) as cur:
-            return (await cur.fetchone())[0]
-
-
 # ------------------------------------------------------------------ models
+
+class Channel(BaseModel):
+    """Who is solving, as far as you know. Each given value is a channel that
+    may credit at most `channel_cap` identities per window. Stored only as a
+    keyed hash."""
+    solver: Optional[str] = Field(None, max_length=256, description="A device or solver id.")
+    session: Optional[str] = Field(None, max_length=256, description="The end user's session id on your site.")
+    ip: Optional[str] = Field(None, max_length=64, description="The end user's IP address.")
+
 
 class ChallengeRequest(BaseModel):
     identity: str = Field(..., pattern=IDENTITY_PATTERN, description="Your opaque id for the person (1-128 chars).")
     family: Optional[str] = Field(None, description="A family from GET /v1/families; random if omitted.")
     difficulty: Optional[int] = Field(None, ge=1, le=10)
+    channel: Optional[Channel] = None
 
 
 class AnswerRequest(BaseModel):
@@ -172,10 +174,16 @@ async def create_challenge(body: ChallengeRequest, request: Request, client: Dic
     family = challenges.get(name)
     difficulty = family.clamp_difficulty(body.difficulty)
     identity = bound_identity(cid, body.identity)
+    channels = participation.hash_channels(body.channel.model_dump() if body.channel else None)
 
     for _attempt in range(8):
         window = windows.current_window()
         async with aiosqlite.connect(db.DB_PATH) as conn:
+            if await participation.attempts(conn, cid, body.identity, window) >= participation.config.max_attempts:
+                raise HTTPException(status_code=409, detail="Attempt limit for this identity in this window")
+            blocked = await participation.channel_capacity(conn, window, channels, cid, body.identity)
+            if blocked:
+                raise HTTPException(status_code=409, detail=f"Channel cap reached for this window ({blocked})")
             async with conn.execute(
                 "SELECT COALESCE(MAX(binding_index) + 1, 0) FROM v1_challenges WHERE client_id = ? AND identity = ? AND window_index = ?",
                 (cid, body.identity, window),
@@ -201,11 +209,11 @@ async def create_challenge(body: ChallengeRequest, request: Request, client: Dic
         async with aiosqlite.connect(db.DB_PATH) as conn:
             cur = await conn.execute(
                 """INSERT OR IGNORE INTO v1_challenges (tag, client_id, identity, window_index, binding_index, family,
-                       difficulty, seed, marker, t_issue, delta_resp, challenge_sig)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                       difficulty, seed, marker, t_issue, delta_resp, challenge_sig, channels)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (tag, cid, body.identity, window, index, name, challenge.difficulty, str(seed),
                  json.dumps(storage.marker(name, challenge.stored)), t_issue, challenge.delta_resp,
-                 json.dumps(envelope)),
+                 json.dumps(envelope), json.dumps(channels)),
             )
             await conn.commit()
         if cur.rowcount == 1:
@@ -263,32 +271,52 @@ async def answer_challenge(challenge_id: str, body: AnswerRequest, client: Dict[
     except storage.RebuildMismatch as exc:
         raise HTTPException(status_code=409, detail="Challenge can no longer be verified; request a new one") from exc
     correct = False if late else bool(challenges.get(row["family"]).verify(stored, body.response, latency=latency))
-    accepted = correct and not late
-    reason = "late" if late else ("ok" if correct else "incorrect")
-    verdict = crypto.sign(crypto.TYP_VERDICT, {
-        "tag": row["tag"],
-        "identity": row["identity"],
-        "client": row["client_id"],
-        "window": row["window_index"],
-        "index": row["binding_index"],
-        "family": row["family"],
-        "correct": correct,
-        "accepted": accepted,
-        "reason": reason,
-        "latency": round(latency, 4),
-        "verified_at": t_recv,
-    })
-    async with aiosqlite.connect(db.DB_PATH) as conn:
-        cur = await conn.execute(
-            """UPDATE v1_challenges SET status = 'answered', correct = ?, accepted = ?, reason = ?, t_recv = ?,
-                   latency = ?, verdict_sig = ? WHERE tag = ? AND status = 'issued'""",
-            (correct, accepted, reason, t_recv, latency, json.dumps(verdict), row["tag"]),
-        )
-        await conn.commit()
-    if cur.rowcount != 1:
-        raise HTTPException(status_code=409, detail="Challenge already answered")
+    channels = json.loads(row.get("channels") or "{}")
 
-    result = {"accepted": accepted, "reason": reason, "latency": latency, "verdict": verdict}
+    async with aiosqlite.connect(db.DB_PATH, isolation_level=None) as conn:
+        # One writer at a time: the channel-cap check and the credit are atomic.
+        await conn.execute("BEGIN IMMEDIATE")
+        try:
+            accepted = correct and not late
+            reason = "late" if late else ("ok" if correct else "incorrect")
+            if accepted:
+                blocked = await participation.channel_capacity(
+                    conn, row["window_index"], channels, row["client_id"], row["identity"])
+                if blocked:
+                    accepted, reason = False, "channel_cap"
+                else:
+                    await participation.credit(conn, row["window_index"], channels, row["client_id"], row["identity"], t_recv)
+            verdict = crypto.sign(crypto.TYP_VERDICT, {
+                "tag": row["tag"],
+                "identity": row["identity"],
+                "client": row["client_id"],
+                "window": row["window_index"],
+                "index": row["binding_index"],
+                "family": row["family"],
+                "correct": correct,
+                "accepted": accepted,
+                "reason": reason,
+                "latency": round(latency, 4),
+                "verified_at": t_recv,
+            })
+            cur = await conn.execute(
+                """UPDATE v1_challenges SET status = 'answered', correct = ?, accepted = ?, reason = ?, t_recv = ?,
+                       latency = ?, verdict_sig = ? WHERE tag = ? AND status = 'issued'""",
+                (correct, accepted, reason, t_recv, latency, json.dumps(verdict), row["tag"]),
+            )
+            if cur.rowcount != 1:
+                await conn.execute("ROLLBACK")
+                raise HTTPException(status_code=409, detail="Challenge already answered")
+            await conn.execute("COMMIT")
+        except HTTPException:
+            raise
+        except BaseException:
+            await conn.execute("ROLLBACK")
+            raise
+
+    state = await participation.status(row["client_id"], row["identity"], row["window_index"])
+    result = {"accepted": accepted, "reason": reason, "latency": latency, "verdict": verdict,
+              "window_status": state}
     if late:
         return JSONResponse(status_code=410, content={"detail": "Deadline passed", **result})
     return result
@@ -302,8 +330,8 @@ async def create_attestation(body: AttestationRequest, client: Dict[str, Any] = 
     window = windows.current_window() if body.window is None else body.window
     if window > windows.current_window():
         raise HTTPException(status_code=422, detail="Window is in the future")
-    passed = await passed_in_window(client["client_id"], body.identity, window)
-    if passed < MIN_PASSED:
+    state = await participation.status(client["client_id"], body.identity, window)
+    if not state["active"]:
         raise HTTPException(status_code=409, detail="Identity not active in this window")
     now = int(time.time())
     start, end = windows.window_bounds(window)
@@ -318,7 +346,8 @@ async def create_attestation(body: AttestationRequest, client: Dict[str, Any] = 
         "hco_window": window,
         "hco_window_start": int(start),
         "hco_window_end": int(end),
-        "hco_passed": passed,
+        "hco_passed": state["passed"],
+        "hco_quota": state["quota"],
     }
     return {"token": crypto.sign_jwt(claims, typ=ATTESTATION_TYP), "claims": claims, "expires_at": claims["exp"]}
 
@@ -340,3 +369,21 @@ async def verify_attestation(body: VerifyRequest, request: Request):
     if body.audience is not None and claims.get("aud") != body.audience:
         return {"valid": False, "error": "wrong audience", "claims": claims}
     return {"valid": True, "claims": claims}
+
+
+# ------------------------------------------------------------------ participation windows
+
+@v1.get("/windows/current", tags=["participation"], summary="Current window and participation rules")
+async def current_window(request: Request):
+    limiter.check(request, "v1_ip")
+    w = windows.current_window()
+    start, end = windows.window_bounds(w)
+    return {"window": w, "window_start": int(start), "window_end": int(end),
+            "seconds_left": max(0.0, end - time.time()), **participation.config.as_dict()}
+
+
+@v1.get("/identities/{identity}/status", tags=["participation"], summary="Is this identity active in a window?")
+async def identity_status(identity: str, window: Optional[int] = None, client: Dict[str, Any] = Depends(require_client)):
+    if not re.match(IDENTITY_PATTERN, identity):
+        raise HTTPException(status_code=422, detail="Invalid identity")
+    return await participation.status(client["client_id"], identity, window)

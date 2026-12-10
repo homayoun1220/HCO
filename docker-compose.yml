@@ -35,6 +35,10 @@ services:
       HCO_SIGNING_KEY: ${HCO_SIGNING_KEY:-}
       HCO_SIGNING_KEYS_PREVIOUS: ${HCO_SIGNING_KEYS_PREVIOUS:-}
       HCO_WINDOW_SECONDS: ${HCO_WINDOW_SECONDS:-3600}
+      # Participation rules for /v1 identities (docs/PARTICIPATION.md).
+      HCO_WINDOW_QUOTA: ${HCO_WINDOW_QUOTA:-1}
+      HCO_WINDOW_MAX_ATTEMPTS: ${HCO_WINDOW_MAX_ATTEMPTS:-10}
+      HCO_CHANNEL_CAP: ${HCO_CHANNEL_CAP:-3}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
     volumes:
       - hco-db-data:/data

@@ -8,7 +8,7 @@ This is a versioned REST API that lets third parties use HCO as a human-presence
 - **Identity.** An opaque id that the client chooses for one of its users (1–128 characters from `A-Z a-z 0-9 . _ : @ -`). Identities are namespaced per client, so the same string used by two clients refers to two different identities.
 - **Window.** `floor(t / HCO_WINDOW_SECONDS)`; the default window length is 1 hour.
 - **Binding.** Each challenge is derived from `HMAC(server_secret, "v1:<client>:<identity>", window, index)` and signed with Ed25519 (see [CRYPTO_BINDING.md](CRYPTO_BINDING.md)).
-- **Attestation.** A short-lived EdDSA JWT (`typ: hco-attestation+jwt`) stating that identity X was active in window W. An identity counts as active once it has passed at least `HCO_V1_MIN_PASSED` challenges in that window (default 1).
+- **Attestation.** A short-lived EdDSA JWT (`typ: hco-attestation+jwt`) stating that identity X was active in window W. An identity counts as active once it has passed the window quota (`HCO_WINDOW_QUOTA`, default 1); see [PARTICIPATION.md](PARTICIPATION.md) for the quota, the attempt limit and the per-channel identity cap.
 
 ## Endpoints
 
@@ -17,8 +17,10 @@ This is a versioned REST API that lets third parties use HCO as a human-presence
 | GET | `/v1/health` | none | Liveness check. |
 | GET | `/v1/keys` | none | JWKS (Ed25519 public keys), window length and issuer. |
 | GET | `/v1/families` | key | Families on offer. `biometric` is excluded, because it records voice. |
-| POST | `/v1/challenges` | key | `{identity, family?, difficulty?}` → `201 {challenge_id, family, challenge, delta_resp, expires_at, window, binding}`. |
-| POST | `/v1/challenges/{id}/answer` | key | `{response, binding}` → `{accepted, reason, latency, verdict}`, where `verdict` is signed. |
+| POST | `/v1/challenges` | key | `{identity, family?, difficulty?, channel?: {solver?, session?, ip?}}` → `201 {challenge_id, family, challenge, delta_resp, expires_at, window, binding}`. Returns 409 when the attempt limit or the channel cap is reached. |
+| POST | `/v1/challenges/{id}/answer` | key | `{response, binding}` → `{accepted, reason, latency, verdict, window_status}`, where `verdict` is signed. `reason` is one of `ok`, `incorrect`, `late` or `channel_cap`. |
+| GET | `/v1/windows/current` | none | The current window and the participation rules. |
+| GET | `/v1/identities/{identity}/status` | key | Whether the identity is active in a window (`?window=`, default current). |
 | POST | `/v1/attestations` | key | `{identity, window?}` → `{token, claims, expires_at}`. Returns 409 if the identity is not active in that window. |
 | POST | `/v1/attestations/verify` | none | `{token, audience?}` → `{valid, claims \| error}`. |
 
@@ -33,7 +35,7 @@ This is a versioned REST API that lets third parties use HCO as a human-presence
 
 **Rate limits:** per IP (`v1_ip`), per key (`v1_client`), and challenges per identity (`v1_identity`, 30 per minute). When a limit is hit, the API returns 429 with `Retry-After`. The limits are configurable like the other rules (`HCO_RATE_LIMIT_V1_IDENTITY=count/seconds`).
 
-Attestation claims: `iss` (`HCO_ISSUER`, default `hco`), `sub` (identity), `aud` (client id), `iat`, `nbf`, `exp` (`iat + HCO_ATTESTATION_TTL`, default 300 s), `jti`, `hco_window`, `hco_window_start`, `hco_window_end`, `hco_passed`.
+Attestation claims: `iss` (`HCO_ISSUER`, default `hco`), `sub` (identity), `aud` (client id), `iat`, `nbf`, `exp` (`iat + HCO_ATTESTATION_TTL`, default 300 s), `jti`, `hco_window`, `hco_window_start`, `hco_window_end`, `hco_passed`, `hco_quota`.
 
 ## Keys for clients
 
