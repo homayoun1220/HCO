@@ -89,7 +89,7 @@ export default function MotTask({ challengeData, onSubmit, disabled }) {
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col items-center gap-4">
-      <p className="text-center text-lg font-medium" data-testid="task-prompt">
+      <p className="text-center text-lg font-medium" dir="auto" data-testid="task-prompt">
         {phase === 'cue'
           ? t('tasks.mot.cue', { n: challengeData.select })
           : phase === 'select'
@@ -104,7 +104,7 @@ export default function MotTask({ challengeData, onSubmit, disabled }) {
         className="w-full aspect-square rounded-xl border border-[#2a2a38] touch-none"
       />
       {phase === 'select' && (
-        <p className="text-sm text-gray-400">
+        <p dir="auto" className="text-sm text-gray-400">
           {picked.length} / {challengeData.select}
         </p>
       )}

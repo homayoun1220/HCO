@@ -195,6 +195,9 @@ export default {
     error: 'Something went wrong. Please try again.',
     poweredBy: 'Human Challenge Oracle',
   },
+  publicLang: {
+    label: 'Language',
+  },
   rateLimit: {
     message: 'Too many requests. Please try again in {{s}} seconds.',
   },

@@ -15,6 +15,8 @@ import SelfTestResults from './pages/SelfTestResults'
 import Leaderboard from './pages/Leaderboard'
 import Embed from './pages/Embed'
 import RateLimitBanner from './components/RateLimitBanner'
+import PublicLanguageSwitcher from './components/PublicLanguageSwitcher'
+import { PublicLanguageProvider } from './i18n/LanguageContext'
 import { loadSession } from './sessionStorage'
 
 export default function App() {
@@ -80,11 +82,22 @@ export default function App() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/lab" element={<Lab />} />
         <Route path="/embed" element={<Embed />} />
-        <Route path="/test" element={<SelfTest />} />
-        <Route path="/test/results/:sessionId" element={<SelfTestResults />} />
-        <Route path="/leaderboard" element={<Leaderboard />} />
+        <Route path="/test" element={<PublicPage><SelfTest /></PublicPage>} />
+        <Route path="/test/results/:sessionId" element={<PublicPage><SelfTestResults /></PublicPage>} />
+        <Route path="/leaderboard" element={<PublicPage><Leaderboard /></PublicPage>} />
         <Route path="*" element={<Language />} />
       </Routes>
     </div>
+  )
+}
+
+// Public self-test pages: English, Spanish or Persian (RTL), chosen apart
+// from the study's language.
+function PublicPage({ children }) {
+  return (
+    <PublicLanguageProvider>
+      <PublicLanguageSwitcher />
+      {children}
+    </PublicLanguageProvider>
   )
 }

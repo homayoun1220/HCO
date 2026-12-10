@@ -38,7 +38,7 @@ export default function ChoiceTask({ challengeData, onSubmit, disabled }) {
   return (
     <div className="w-full max-w-xl mx-auto flex flex-col items-center gap-5">
       {showQuestion && (
-        <p className="text-center text-lg font-medium text-white" data-testid="task-prompt">
+        <p className="text-center text-lg font-medium text-white" dir="auto" data-testid="task-prompt">
           {promptText(t, challengeData)}
         </p>
       )}

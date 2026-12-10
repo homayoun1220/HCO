@@ -126,7 +126,7 @@ export default function SelfTest() {
           <p className="text-gray-400 mb-8">{t('selftest.subtitle')}</p>
           <section className="mb-6">
             <h2 className="text-lg font-semibold mb-2">{t('selftest.howTitle')}</h2>
-            <ul className="list-disc pl-5 space-y-1 text-gray-300">
+            <ul className="list-disc ps-5 space-y-1 text-gray-300">
               {t('selftest.how').map((line) => (
                 <li key={line}>{line}</li>
               ))}
@@ -134,7 +134,7 @@ export default function SelfTest() {
           </section>
           <section className="mb-8 rounded-xl border border-[#2a2a38] bg-card/60 p-4" data-testid="selftest-privacy">
             <h2 className="text-lg font-semibold mb-2">{t('selftest.privacyTitle')}</h2>
-            <ul className="list-disc pl-5 space-y-1 text-sm text-gray-400">
+            <ul className="list-disc ps-5 space-y-1 text-sm text-gray-400">
               {t('selftest.privacy').map((line) => (
                 <li key={line}>{line}</li>
               ))}
@@ -189,7 +189,7 @@ export default function SelfTest() {
               <span>
                 {t(`tasks.families.${family}`)} · L{challenge.difficulty}
               </span>
-              <div className="scale-[0.4] origin-right -my-10">
+              <div className="scale-[0.4] origin-right rtl:origin-left -my-10">
                 <Timer
                   key={challenge.challenge_id}
                   deltaResp={challenge.delta_resp}
@@ -200,7 +200,11 @@ export default function SelfTest() {
             </div>
             {Task && (
               <ChallengeErrorBoundary resetKey={challenge.challenge_id}>
-                <Task challengeData={challenge.challenge_data} onSubmit={submit} disabled={!running} />
+                {/* Stimuli keep their physical layout in every language (sequences,
+                    left/right shapes); prompts inside set their own direction. */}
+                <div dir="ltr">
+                  <Task challengeData={challenge.challenge_data} onSubmit={submit} disabled={!running} />
+                </div>
               </ChallengeErrorBoundary>
             )}
             {feedback && (

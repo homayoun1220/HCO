@@ -42,7 +42,7 @@ export default function ReactionTask({ challengeData, onSubmit, disabled }) {
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col items-center gap-4">
-      <p className="text-center text-lg font-medium" data-testid="task-prompt">
+      <p className="text-center text-lg font-medium" dir="auto" data-testid="task-prompt">
         {promptText(t, challengeData)}
       </p>
       <div

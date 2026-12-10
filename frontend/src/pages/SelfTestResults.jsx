@@ -84,7 +84,7 @@ export default function SelfTestResults() {
         <h2 className="text-lg font-semibold mb-3">{t('selftest.results.perFamily')}</h2>
         <div className="overflow-x-auto rounded-xl border border-[#2a2a38] mb-3">
           <table className="w-full text-sm" data-testid="selftest-table">
-            <thead className="bg-card text-gray-400 text-left">
+            <thead className="bg-card text-gray-400 text-start">
               <tr>
                 <th className="px-3 py-2">{t('selftest.results.family')}</th>
                 <th className="px-3 py-2">{t('selftest.results.accuracy')}</th>

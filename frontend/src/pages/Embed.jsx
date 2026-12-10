@@ -168,9 +168,11 @@ function EmbedWidget({ params }) {
       {(phase === 'solving' || phase === 'checking') && challenge && Task && (
         <div>
           <Countdown key={challenge.challenge_id} seconds={challenge.delta_resp} running={phase === 'solving'}
-            onExpire={() => submit(entry.timeoutAnswer)} label={t('widget.solve')} />
+            onExpire={() => submit(entry.timeoutAnswer)} label={t('widget.solve')} unit={t('timer.sec')} />
           <ChallengeErrorBoundary resetKey={challenge.challenge_id}>
-            <Task challengeData={challenge.challenge} onSubmit={submit} disabled={phase !== 'solving'} />
+            <div dir="ltr">
+              <Task challengeData={challenge.challenge} onSubmit={submit} disabled={phase !== 'solving'} />
+            </div>
           </ChallengeErrorBoundary>
           {phase === 'checking' && <p className="text-sm text-gray-400 mt-2">{t('widget.checking')}</p>}
         </div>
@@ -207,7 +209,7 @@ function EmbedWidget({ params }) {
   )
 }
 
-function Countdown({ seconds, running, onExpire, label }) {
+function Countdown({ seconds, running, onExpire, label, unit }) {
   const [left, setLeft] = useState(seconds)
   const expired = useRef(false)
   const onExpireRef = useRef(onExpire)
@@ -232,7 +234,9 @@ function Countdown({ seconds, running, onExpire, label }) {
     <div className="mb-3">
       <div className="flex justify-between text-xs text-gray-400 mb-1">
         <span>{label}</span>
-        <span>{Math.ceil(left)} s</span>
+        <span>
+          {Math.ceil(left)} {unit}
+        </span>
       </div>
       <div className="h-1.5 rounded bg-[#2a2a38] overflow-hidden">
         <div className="h-full bg-accent transition-[width] duration-100" style={{ width: `${(100 * left) / seconds}%` }} />
