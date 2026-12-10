@@ -20,7 +20,7 @@ import selftest
 import solver_baseline
 from admin_routes import router as admin_router
 import challenges
-from challenges import staircase
+from challenges import staircase, storage
 from privacy import redact_response
 
 FAMILIES = ["perceptual", "reasoning", "attention", "biometric"]
@@ -212,7 +212,12 @@ async def challenge_issue(body: ChallengeIssueRequest):
         challenge_id=challenge_id,
         t_issue=t_issue,
         delta_resp=delta_resp,
-        challenge_data=challenge.stored,
+        # Self-test and lab: seed + difficulty + fingerprint only; rebuilt on submit.
+        challenge_data=(
+            storage.marker(body.family, challenge.stored)
+            if session.get("dataset") in storage.SEED_ONLY_DATASETS
+            else challenge.stored
+        ),
         nonce=nonce,
         difficulty=challenge.difficulty,
         seed=str(seed),
@@ -247,7 +252,12 @@ async def challenge_submit(body: ChallengeSubmitRequest):
     delta_resp = trial["delta_resp"]
 
     family = challenges.get(trial["family"])
-    correct = bool(family.verify(trial["challenge_data"], body.response, latency=latency))
+    try:
+        challenge_data = storage.stored_challenge(trial)
+    except storage.RebuildMismatch as exc:
+        # Only possible if the generator code changed between issue and submit.
+        raise HTTPException(status_code=409, detail="Challenge can no longer be verified; please continue") from exc
+    correct = bool(family.verify(challenge_data, body.response, latency=latency))
 
     latency_fail = latency > delta_resp
     correctness_fail = not correct and not latency_fail

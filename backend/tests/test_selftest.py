@@ -10,6 +10,7 @@ import pytest
 import db
 import main
 import selftest
+from tests.conftest import private_challenge
 
 CONTROLLED = ["reasoning", "stroop", "odd_one_out", "mental_rotation", "shape_count"]
 
@@ -26,10 +27,7 @@ def _issue(client, sid, schedule, i):
 
 
 def _private(db_path, challenge_id):
-    con = sqlite3.connect(db_path)
-    row = con.execute("SELECT challenge_data FROM trials WHERE challenge_id=?", (challenge_id,)).fetchone()
-    con.close()
-    return json.loads(row[0])
+    return private_challenge(db_path, challenge_id)
 
 
 def _play(client, db_path, session, n, right=lambda i: True):
