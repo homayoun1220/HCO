@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 *.db
 .env
+.env.production
 
 # Node
 node_modules/
@@ -22,6 +23,7 @@ figures/
 
 # Backups
 backups/
+*.db.gz
 
 # Local assets (not used in app)
 *.png

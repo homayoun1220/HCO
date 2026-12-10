@@ -1,0 +1,154 @@
+# Production compose: Caddy (HTTPS) -> nginx (app + proxy) -> FastAPI, plus a
+# backup job. Documentation and config only; see docs/DEPLOYMENT.md.
+#
+#   cp .env.production.example .env.production   # fill it in
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Only Caddy publishes ports. The backend is on an internal network without
+# internet access and trusts forwarded client IPs from that network only.
+
+name: hco-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      HCO_DOMAIN: ${HCO_DOMAIN:?set HCO_DOMAIN, e.g. hco.example.org}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL for Let's Encrypt notices}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      edge:
+        ipv4_address: 172.31.250.10
+    depends_on:
+      hco-frontend:
+        condition: service_healthy
+    healthcheck:
+      # Caddy's admin API answers on localhost only.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+    restart: unless-stopped
+
+  hco-frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ""
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - edge
+      - internal
+    depends_on:
+      hco-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *logging
+    restart: unless-stopped
+
+  hco-backend:
+    build:
+      context: ./backend
+    environment:
+      HCO_DB_PATH: /data/hco_study.db
+      HCO_KEY_DIR: /data
+      HCO_LOG_FORMAT: json
+      FRONTEND_URL: https://${HCO_DOMAIN}
+      # Forwarded client IPs are trusted only from nginx's internal network.
+      HCO_TRUSTED_PROXIES: 172.31.251.0/24
+      HCO_CLIENT_IP_HEADER: x-real-ip
+      # Secrets: required in production (no generated defaults).
+      HCO_ADMIN_PASSWORD: ${HCO_ADMIN_PASSWORD:?set HCO_ADMIN_PASSWORD}
+      HCO_SERVER_SECRET: ${HCO_SERVER_SECRET:?set HCO_SERVER_SECRET (32 random bytes, hex)}
+      HCO_SIGNING_KEY: ${HCO_SIGNING_KEY:?set HCO_SIGNING_KEY (32 random bytes, hex)}
+      HCO_SIGNING_KEYS_PREVIOUS: ${HCO_SIGNING_KEYS_PREVIOUS:-}
+      HCO_COMPLETION_CODE: ${HCO_COMPLETION_CODE:?set HCO_COMPLETION_CODE (from Prolific)}
+      HCO_WINDOW_SECONDS: ${HCO_WINDOW_SECONDS:-3600}
+      HCO_WINDOW_QUOTA: ${HCO_WINDOW_QUOTA:-1}
+      HCO_WINDOW_MAX_ATTEMPTS: ${HCO_WINDOW_MAX_ATTEMPTS:-10}
+      HCO_CHANNEL_CAP: ${HCO_CHANNEL_CAP:-3}
+      HCO_ATTESTATION_TTL: ${HCO_ATTESTATION_TTL:-300}
+      HCO_WIDGET_FAMILIES: ${HCO_WIDGET_FAMILIES:-}
+    volumes:
+      - hco-db-data:/data
+    networks:
+      internal:
+        ipv4_address: 172.31.251.20
+    healthcheck:
+      # Readiness: the database answers and the signing keys are loaded.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *logging
+    restart: unless-stopped
+
+  hco-backup:
+    build:
+      context: ./backend
+    entrypoint: ["python", "backup.py", "loop"]
+    environment:
+      HCO_DB_PATH: /data/hco_study.db
+      HCO_BACKUP_DIR: /backups
+      HCO_BACKUP_INTERVAL_HOURS: ${HCO_BACKUP_INTERVAL_HOURS:-24}
+      HCO_BACKUP_KEEP_DAYS: ${HCO_BACKUP_KEEP_DAYS:-14}
+      HCO_BACKUP_KEEP_MIN: ${HCO_BACKUP_KEEP_MIN:-3}
+      HCO_BACKUP_MAX_AGE_HOURS: ${HCO_BACKUP_MAX_AGE_HOURS:-26}
+    volumes:
+      # The backup opens the database read-only (SQLite URI mode=ro).
+      - hco-db-data:/data:ro
+      - ${HCO_BACKUP_HOST_DIR:-./backups}:/backups
+    network_mode: none
+    depends_on:
+      hco-backend:
+        condition: service_healthy
+    healthcheck:
+      # Unhealthy when the last successful backup is older than the limit.
+      test: ["CMD", "python", "-c", "import json,os,time,sys; m=json.load(open('/backups/.last_success')); sys.exit(time.time()-m['at'] > float(os.environ['HCO_BACKUP_MAX_AGE_HOURS'])*3600)"]
+      interval: 5m
+      timeout: 10s
+      retries: 1
+      start_period: 2m
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+  internal:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.251.0/24
+
+volumes:
+  hco-db-data:
+    # The same volume as docker-compose.yml, so an existing installation keeps
+    # its data. Back it up before switching (docs/DEPLOYMENT.md).
+    name: hco-db-data
+  caddy-data:
+  caddy-config:
