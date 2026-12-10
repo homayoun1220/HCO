@@ -13,6 +13,7 @@ import Lab from './pages/Lab'
 import SelfTest from './pages/SelfTest'
 import SelfTestResults from './pages/SelfTestResults'
 import Leaderboard from './pages/Leaderboard'
+import Embed from './pages/Embed'
 import RateLimitBanner from './components/RateLimitBanner'
 import { loadSession } from './sessionStorage'
 
@@ -78,6 +79,7 @@ export default function App() {
         />
         <Route path="/admin" element={<Admin />} />
         <Route path="/lab" element={<Lab />} />
+        <Route path="/embed" element={<Embed />} />
         <Route path="/test" element={<SelfTest />} />
         <Route path="/test/results/:sessionId" element={<SelfTestResults />} />
         <Route path="/leaderboard" element={<Leaderboard />} />

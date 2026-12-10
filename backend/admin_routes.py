@@ -1,7 +1,7 @@
 """Admin dashboard API routes."""
 
 import time
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
@@ -111,6 +111,11 @@ async def admin_remove_nickname(session_id: str, _: None = Depends(require_admin
 
 class ApiClientCreate(BaseModel):
     name: str
+    allowed_origins: List[str] = []
+
+
+class ApiClientOrigins(BaseModel):
+    allowed_origins: List[str]
 
 
 @router.post("/api-clients", status_code=201)
@@ -119,7 +124,22 @@ async def admin_create_api_client(body: ApiClientCreate, _: None = Depends(requi
     name = body.name.strip()
     if not 1 <= len(name) <= 100:
         raise HTTPException(status_code=422, detail="Name must be 1-100 characters")
-    return await api_keys.create_client(name)
+    try:
+        return await api_keys.create_client(name, body.allowed_origins)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.put("/api-clients/{client_id}/origins")
+async def admin_set_api_client_origins(client_id: str, body: ApiClientOrigins, _: None = Depends(require_admin)):
+    """Origins allowed to embed the widget with this client's site key."""
+    try:
+        origins = await api_keys.set_origins(client_id, body.allowed_origins)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if origins is None:
+        raise HTTPException(status_code=404, detail="Unknown client")
+    return {"client_id": client_id, "allowed_origins": origins}
 
 
 @router.get("/api-clients")

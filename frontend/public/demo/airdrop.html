@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo airdrop claim (fictional) · HCO widget demo</title>
+  <style>
+    :root { color-scheme: light; --ink: #14161f; --muted: #5b6070; --line: #d9dce5; --accent: #2a6df4; --ok: #137a3a; --bad: #b3261e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #f4f5f8; }
+    .banner { background: #fff4d6; border-bottom: 1px solid #ecd9a0; padding: .6rem 1rem; font-size: .9rem; text-align: center; }
+    main { max-width: 560px; margin: 2rem auto; padding: 0 1rem; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 1.5rem; }
+    h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+    p.lead { color: var(--muted); margin: 0 0 1.25rem; }
+    label { display: block; font-weight: 600; margin: 1rem 0 .35rem; }
+    input[type=text] { width: 100%; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+    input[type=text]:focus { outline: 3px solid #b8cdfb; border-color: var(--accent); }
+    button { font: inherit; font-weight: 600; border-radius: 10px; padding: .75rem 1rem; border: 0; cursor: pointer; }
+    button.primary { background: var(--accent); color: #fff; width: 100%; margin-top: 1rem; }
+    button.secondary { background: #eef2fe; color: var(--accent); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    #widget { margin-top: .75rem; min-height: 0; }
+    .hint { font-size: .85rem; color: var(--muted); }
+    .result { margin-top: 1rem; padding: 1rem; border-radius: 12px; font-size: .95rem; }
+    .result.ok { background: #e6f4ea; color: var(--ok); }
+    .result.bad { background: #fce8e6; color: var(--bad); }
+    pre { white-space: pre-wrap; word-break: break-all; font-size: .8rem; background: #f4f5f8; padding: .75rem; border-radius: 8px; color: var(--ink); }
+    footer { color: var(--muted); font-size: .8rem; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="banner" role="note">Demo only. "Example Drop" is fictional: there is no token, nothing is sent anywhere, and no wallet is touched.</div>
+  <main>
+    <div class="card">
+      <h1>Claim your Example Drop</h1>
+      <p class="lead">One claim per person per hour. A short human check, run by the HCO widget, keeps bots from claiming for thousands of wallets.</p>
+
+      <form id="claim" novalidate>
+        <label for="wallet">Wallet address</label>
+        <input id="wallet" name="wallet" type="text" autocomplete="off" spellcheck="false" placeholder="0x…" aria-describedby="wallet-hint" />
+        <p id="wallet-hint" class="hint">Any 0x… string works in the demo.</p>
+
+        <button type="button" class="secondary" id="verify">Check I'm human</button>
+        <div id="widget" aria-live="polite"></div>
+
+        <button type="submit" class="primary" id="submit" disabled>Claim</button>
+      </form>
+      <div id="result" class="result" hidden role="status"></div>
+    </div>
+    <footer>
+      This page plays both roles: the web page and, in <code>verifyOnServer()</code>, what the site's own server must do with the token
+      (check the EdDSA signature against <code>/v1/keys</code>, the identity, the issuer and the expiry). Never trust a token
+      that only the browser has checked.
+    </footer>
+  </main>
+
+  <script>
+  (function () {
+    var params = new URLSearchParams(location.search)
+    var HCO = (params.get('hco') || location.origin).replace(/\/$/, '')
+    var SITEKEY = params.get('sitekey') || ''
+    var LANG = params.get('lang') || 'en'
+    var wallet = document.getElementById('wallet')
+    var verifyBtn = document.getElementById('verify')
+    var submitBtn = document.getElementById('submit')
+    var resultBox = document.getElementById('result')
+    var widgetBox = document.getElementById('widget')
+    var handle = null
+    var attestation = null
+
+    function show(ok, html) {
+      resultBox.hidden = false
+      resultBox.className = 'result ' + (ok ? 'ok' : 'bad')
+      resultBox.innerHTML = html
+    }
+    function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';' }) }
+
+    if (!SITEKEY) show(false, 'Add <code>?sitekey=site_…</code> to the URL (see docs/EMBED_WIDGET.md).')
+
+    var script = document.createElement('script')
+    script.src = HCO + '/widget/v1.js'
+    script.async = true
+    document.head.appendChild(script)
+
+    verifyBtn.addEventListener('click', function () {
+      var id = wallet.value.trim()
+      if (!/^0x[0-9a-fA-F]{4,64}$/.test(id)) { wallet.focus(); show(false, 'Enter a wallet address like 0x1234…'); return }
+      if (!window.HCO) { show(false, 'Widget script not loaded yet.'); return }
+      resultBox.hidden = true
+      attestation = null
+      submitBtn.disabled = true
+      if (handle) handle.remove()
+      handle = window.HCO.render(widgetBox, {
+        sitekey: SITEKEY, identity: id, lang: LANG,
+        onSuccess: function (r) { attestation = r; submitBtn.disabled = false; submitBtn.focus() },
+        onError: function (e) { show(false, 'Human check stopped: ' + esc(e.reason)) }
+      })
+    })
+    wallet.addEventListener('input', function () { attestation = null; submitBtn.disabled = true })
+
+    // ---- what the site's server does (here in the page, for the demo) ----
+    function b64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s); var a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a }
+    async function verifyOnServer(token, expectedIdentity) {
+      var parts = token.split('.')
+      if (parts.length !== 3) throw new Error('malformed token')
+      var header = JSON.parse(new TextDecoder().decode(b64u(parts[0])))
+      var claims = JSON.parse(new TextDecoder().decode(b64u(parts[1])))
+      var jwks = await (await fetch(HCO + '/v1/keys')).json()
+      var jwk = jwks.keys.find(function (k) { return k.kid === header.kid })
+      if (!jwk || header.alg !== 'EdDSA') throw new Error('unknown signing key')
+      var key = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x: jwk.x }, { name: 'Ed25519' }, false, ['verify'])
+      var ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, b64u(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]))
+      if (!ok) throw new Error('bad signature')
+      if (claims.iss !== jwks.issuer) throw new Error('wrong issuer')
+      if (claims.sub !== expectedIdentity) throw new Error('token is for another wallet')
+      if (Date.now() / 1000 >= claims.exp) throw new Error('token expired, check again')
+      // A real server also checks aud == its client id and remembers claims.jti.
+      var claimed = JSON.parse(localStorage.getItem('demo_claims') || '{}')
+      var slot = claims.sub + '@' + claims.hco_window
+      if (claimed[slot]) throw new Error('this wallet already claimed in this window')
+      claimed[slot] = claims.jti
+      localStorage.setItem('demo_claims', JSON.stringify(claimed))
+      return claims
+    }
+
+    document.getElementById('claim').addEventListener('submit', async function (e) {
+      e.preventDefault()
+      if (!attestation) return
+      submitBtn.disabled = true
+      try {
+        var claims = await verifyOnServer(attestation.token, wallet.value.trim())
+        show(true, '<strong>Claim accepted (demo).</strong> Verified human activity for ' + esc(claims.sub) +
+          ' in window ' + esc(claims.hco_window) + '.<pre>' + esc(JSON.stringify(claims, null, 2)) + '</pre>')
+      } catch (err) {
+        show(false, '<strong>Claim refused:</strong> ' + esc(err.message))
+      }
+    })
+  })()
+  </script>
+</body>
+</html>

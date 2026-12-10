@@ -71,7 +71,9 @@ CREATE TABLE IF NOT EXISTS api_clients (
     key_hash TEXT NOT NULL,
     created_at TEXT NOT NULL,
     revoked_at TEXT,
-    last_used_at TEXT
+    last_used_at TEXT,
+    site_key TEXT UNIQUE,
+    allowed_origins TEXT
 );
 
 CREATE TABLE IF NOT EXISTS v1_challenges (
@@ -146,6 +148,13 @@ async def _migrate(db: aiosqlite.Connection) -> None:
         await db.execute("ALTER TABLE trials ADD COLUMN challenge_sig TEXT")
     async with db.execute("PRAGMA table_info(v1_challenges)") as cursor:
         v1_columns = {row[1] for row in await cursor.fetchall()}
+    async with db.execute("PRAGMA table_info(api_clients)") as cursor:
+        client_columns = {row[1] for row in await cursor.fetchall()}
+    if client_columns and "site_key" not in client_columns:
+        await db.execute("ALTER TABLE api_clients ADD COLUMN site_key TEXT")
+        await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_api_clients_site_key ON api_clients (site_key)")
+    if client_columns and "allowed_origins" not in client_columns:
+        await db.execute("ALTER TABLE api_clients ADD COLUMN allowed_origins TEXT")
     if v1_columns and "channels" not in v1_columns:
         await db.execute("ALTER TABLE v1_challenges ADD COLUMN channels TEXT")
     if "binding_index" not in trial_columns:

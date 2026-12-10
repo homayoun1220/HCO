@@ -75,6 +75,21 @@ v1 = FastAPI(
 )
 
 
+# Public, credential-free reads are readable from any origin, so a page can
+# fetch the keys and verify an attestation offline in the browser.
+OPEN_CORS_PATHS = frozenset({"/health", "/keys", "/windows/current"})
+
+
+@v1.middleware("http")
+async def open_cors_for_public_reads(request: Request, call_next):
+    response = await call_next(request)
+    path = request.scope.get("path", "")
+    mounted = path[len(request.scope.get("root_path", "")):] if path.startswith(request.scope.get("root_path", "")) else path
+    if request.method == "GET" and mounted in OPEN_CORS_PATHS:
+        response.headers["Access-Control-Allow-Origin"] = "*"
+    return response
+
+
 # ------------------------------------------------------------------ helpers
 
 def public_families() -> List[str]:
@@ -165,28 +180,34 @@ async def families(client: Dict[str, Any] = Depends(require_client)):
 
 @v1.post("/challenges", status_code=201, tags=["challenges"], summary="Issue a challenge for an identity")
 async def create_challenge(body: ChallengeRequest, request: Request, client: Dict[str, Any] = Depends(require_client)):
-    cid = client["client_id"]
-    limiter.check(request, None, "v1_identity", f"{cid}:{body.identity}")
-    allowed = public_families()
-    name = body.family or secrets.choice(allowed)
+    limiter.check(request, None, "v1_identity", f"{client['client_id']}:{body.identity}")
+    return await issue_for(client["client_id"], body.identity, body.family, body.difficulty,
+                           body.channel.model_dump() if body.channel else None)
+
+
+async def issue_for(cid: str, external_identity: str, family_name: Optional[str], difficulty_req: Optional[int],
+                    channel: Optional[Dict[str, Optional[str]]], allowed: Optional[List[str]] = None) -> Dict[str, Any]:
+    """Issue a bound, signed challenge for one of client `cid`'s identities."""
+    allowed = allowed or public_families()
+    name = family_name or secrets.choice(allowed)
     if name not in allowed:
         raise HTTPException(status_code=422, detail=f"Unknown or unavailable family: {name}")
     family = challenges.get(name)
-    difficulty = family.clamp_difficulty(body.difficulty)
-    identity = bound_identity(cid, body.identity)
-    channels = participation.hash_channels(body.channel.model_dump() if body.channel else None)
+    difficulty = family.clamp_difficulty(difficulty_req)
+    identity = bound_identity(cid, external_identity)
+    channels = participation.hash_channels(channel)
 
     for _attempt in range(8):
         window = windows.current_window()
         async with aiosqlite.connect(db.DB_PATH) as conn:
-            if await participation.attempts(conn, cid, body.identity, window) >= participation.config.max_attempts:
+            if await participation.attempts(conn, cid, external_identity, window) >= participation.config.max_attempts:
                 raise HTTPException(status_code=409, detail="Attempt limit for this identity in this window")
-            blocked = await participation.channel_capacity(conn, window, channels, cid, body.identity)
+            blocked = await participation.channel_capacity(conn, window, channels, cid, external_identity)
             if blocked:
                 raise HTTPException(status_code=409, detail=f"Channel cap reached for this window ({blocked})")
             async with conn.execute(
                 "SELECT COALESCE(MAX(binding_index) + 1, 0) FROM v1_challenges WHERE client_id = ? AND identity = ? AND window_index = ?",
-                (cid, body.identity, window),
+                (cid, external_identity, window),
             ) as cur:
                 index = (await cur.fetchone())[0]
         tag = crypto.binding_tag(identity, window, index)
@@ -195,7 +216,7 @@ async def create_challenge(body: ChallengeRequest, request: Request, client: Dic
         t_issue = time.time()
         envelope = crypto.sign(crypto.TYP_CHALLENGE, {
             "tag": tag,
-            "identity": body.identity,
+            "identity": external_identity,
             "client": cid,
             "window": window,
             "index": index,
@@ -211,7 +232,7 @@ async def create_challenge(body: ChallengeRequest, request: Request, client: Dic
                 """INSERT OR IGNORE INTO v1_challenges (tag, client_id, identity, window_index, binding_index, family,
                        difficulty, seed, marker, t_issue, delta_resp, challenge_sig, channels)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (tag, cid, body.identity, window, index, name, challenge.difficulty, str(seed),
+                (tag, cid, external_identity, window, index, name, challenge.difficulty, str(seed),
                  json.dumps(storage.marker(name, challenge.stored)), t_issue, challenge.delta_resp,
                  json.dumps(envelope), json.dumps(channels)),
             )
@@ -224,6 +245,7 @@ async def create_challenge(body: ChallengeRequest, request: Request, client: Dic
     return {
         "challenge_id": tag,
         "family": name,
+        "interaction": family.interaction,
         "challenge": challenge.public,
         "delta_resp": challenge.delta_resp,
         "expires_at": t_issue + challenge.delta_resp,
@@ -253,13 +275,22 @@ def _check_binding(row: Dict[str, Any], envelope: Any) -> None:
          responses={403: {"description": "Binding rejected"}, 409: {"description": "Already answered"},
                     410: {"description": "Deadline passed (body holds the signed verdict)"}})
 async def answer_challenge(challenge_id: str, body: AnswerRequest, client: Dict[str, Any] = Depends(require_client)):
+    late, result = await answer_for(client["client_id"], challenge_id, body.response, body.binding)
+    if late:
+        return JSONResponse(status_code=410, content={"detail": "Deadline passed", **result})
+    return result
+
+
+async def answer_for(client_id: str, challenge_id: str, response: Dict[str, Any], binding: Any):
+    """Verify an answer (binding, replay, deadline, channel cap) and record it.
+    Returns (late, result)."""
     row = await _row(challenge_id)
-    if row is None or row["client_id"] != client["client_id"]:
+    if row is None or row["client_id"] != client_id:
         raise HTTPException(status_code=404, detail="Challenge not found")
     if row["status"] != "issued":
         raise HTTPException(status_code=409, detail="Challenge already answered")
     try:
-        _check_binding(row, body.binding)
+        _check_binding(row, binding)
     except crypto.BindingError as exc:
         raise HTTPException(status_code=403, detail=f"Binding rejected: {exc}") from exc
 
@@ -270,7 +301,7 @@ async def answer_challenge(challenge_id: str, body: AnswerRequest, client: Dict[
         stored = storage.rebuild(row["family"], row["seed"], row["difficulty"], json.loads(row["marker"]))
     except storage.RebuildMismatch as exc:
         raise HTTPException(status_code=409, detail="Challenge can no longer be verified; request a new one") from exc
-    correct = False if late else bool(challenges.get(row["family"]).verify(stored, body.response, latency=latency))
+    correct = False if late else bool(challenges.get(row["family"]).verify(stored, response, latency=latency))
     channels = json.loads(row.get("channels") or "{}")
 
     async with aiosqlite.connect(db.DB_PATH, isolation_level=None) as conn:
@@ -317,9 +348,7 @@ async def answer_challenge(challenge_id: str, body: AnswerRequest, client: Dict[
     state = await participation.status(row["client_id"], row["identity"], row["window_index"])
     result = {"accepted": accepted, "reason": reason, "latency": latency, "verdict": verdict,
               "window_status": state}
-    if late:
-        return JSONResponse(status_code=410, content={"detail": "Deadline passed", **result})
-    return result
+    return late, result
 
 
 # ------------------------------------------------------------------ attestations
@@ -327,18 +356,23 @@ async def answer_challenge(challenge_id: str, body: AnswerRequest, client: Dict[
 @v1.post("/attestations", tags=["attestations"], summary="Signed token: identity X was active in window W",
          responses={409: {"description": "Identity not active in that window"}})
 async def create_attestation(body: AttestationRequest, client: Dict[str, Any] = Depends(require_client)):
-    window = windows.current_window() if body.window is None else body.window
+    return await attest(client["client_id"], body.identity, body.window)
+
+
+async def attest(client_id: str, identity: str, window: Optional[int] = None) -> Dict[str, Any]:
+    """Short-lived EdDSA JWT: `identity` of `client_id` was active in `window`."""
+    window = windows.current_window() if window is None else window
     if window > windows.current_window():
         raise HTTPException(status_code=422, detail="Window is in the future")
-    state = await participation.status(client["client_id"], body.identity, window)
+    state = await participation.status(client_id, identity, window)
     if not state["active"]:
         raise HTTPException(status_code=409, detail="Identity not active in this window")
     now = int(time.time())
     start, end = windows.window_bounds(window)
     claims = {
         "iss": ISSUER,
-        "sub": body.identity,
-        "aud": client["client_id"],
+        "sub": identity,
+        "aud": client_id,
         "iat": now,
         "nbf": now,
         "exp": now + ATTESTATION_TTL,
@@ -387,3 +421,9 @@ async def identity_status(identity: str, window: Optional[int] = None, client: D
     if not re.match(IDENTITY_PATTERN, identity):
         raise HTTPException(status_code=422, detail="Invalid identity")
     return await participation.status(client["client_id"], identity, window)
+
+
+# The embeddable widget's endpoints (/v1/widget/...).
+import widget_api  # noqa: E402
+
+v1.include_router(widget_api.router)
