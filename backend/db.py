@@ -9,9 +9,14 @@ import aiosqlite
 
 import privacy
 
-# Session modes that belong to the research study. Other modes (lab, and the
-# public self-test) are never mixed into study exports or statistics.
-STUDY_MODES = ("standard", "speed_trial")
+# Every session carries a storage flag, `dataset`, set once at creation:
+#   study  - the Prolific study (standard, speed_trial)
+#   public - the public "Test yourself" mode (self_test)
+#   lab    - the developer playground
+# Study exports, statistics and the admin session list read dataset='study'
+# only, so self-test and lab data never mix with study data.
+DATASET_BY_MODE = {"standard": "study", "speed_trial": "study", "self_test": "public", "lab": "lab"}
+STUDY_MODES = tuple(m for m, d in DATASET_BY_MODE.items() if d == "study")
 
 DB_PATH = os.environ.get("HCO_DB_PATH", os.path.join(os.path.dirname(__file__), "hco_study.db"))
 
@@ -64,6 +69,11 @@ async def _migrate(db: aiosqlite.Connection) -> None:
         columns = {row[1] async for row in cursor}
     if "mode" not in columns:
         await db.execute("ALTER TABLE sessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'standard'")
+    if "dataset" not in columns:
+        # Existing rows predate the self-test and lab: they are study data,
+        # except lab sessions created on the development branches.
+        await db.execute("ALTER TABLE sessions ADD COLUMN dataset TEXT NOT NULL DEFAULT 'study'")
+        await db.execute("UPDATE sessions SET dataset = 'lab' WHERE mode = 'lab'")
     async with db.execute("PRAGMA table_info(trials)") as cursor:
         trial_columns = {row[1] async for row in cursor}
     # Plugin families: the seed and difficulty regenerate the exact challenge.
@@ -91,11 +101,12 @@ async def create_session(
     block_order: List[str],
     mode: str = "standard",
 ) -> None:
+    dataset = DATASET_BY_MODE[mode]
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             """
-            INSERT INTO sessions (id, participant_id, prolific_pid, study_id, block_order, started_at, mode)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO sessions (id, participant_id, prolific_pid, study_id, block_order, started_at, mode, dataset)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 session_id,
@@ -105,6 +116,7 @@ async def create_session(
                 json.dumps(block_order),
                 utc_now(),
                 mode,
+                dataset,
             ),
         )
         await db.commit()
@@ -268,7 +280,7 @@ async def export_trials_csv(clean_only: bool = False) -> str:
                    t.status, t.created_at, s.mode, t.difficulty, t.seed, t.difficulty_source
             FROM trials t
             JOIN sessions s ON s.id = t.session_id
-            WHERE s.mode IN ('standard', 'speed_trial')
+            WHERE s.dataset = 'study'
         """
         if clean_only:
             query += """
@@ -439,6 +451,7 @@ async def get_admin_sessions(total_trials: int = 20) -> List[Dict[str, Any]]:
                    (SELECT MAX(t_recv) FROM trials t
                     WHERE t.session_id = s.id AND t.status = 'submitted') AS last_activity
             FROM sessions s
+            WHERE s.dataset = 'study'
             ORDER BY s.started_at DESC
             """
         ) as cursor:
@@ -585,3 +598,42 @@ async def get_speed_trial_stats() -> List[Dict[str, Any]]:
             )
 
         return results
+
+
+# --------------------------------------------------------------------------
+# Public self-test (dataset = 'public')
+# --------------------------------------------------------------------------
+
+async def count_issued_trials(session_id: str) -> int:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute("SELECT COUNT(*) FROM trials WHERE session_id = ?", (session_id,)) as cursor:
+            return (await cursor.fetchone())[0]
+
+
+async def get_session_trials(session_id: str) -> List[Dict[str, Any]]:
+    """Submitted trials of one session (no challenge payloads or responses)."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT family, trial_index, latency, correct, passed, latency_fail, delta_resp, difficulty
+            FROM trials WHERE session_id = ? AND status = 'submitted' ORDER BY trial_index
+            """,
+            (session_id,),
+        ) as cursor:
+            return [dict(r) for r in await cursor.fetchall()]
+
+
+async def public_session_scores(exclude_session_id: Optional[str] = None) -> List[float]:
+    """Score (sum of difficulty over passed trials) of every completed public session."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            """
+            SELECT s.id, COALESCE(SUM(CASE WHEN t.passed THEN t.difficulty ELSE 0 END), 0)
+            FROM sessions s LEFT JOIN trials t ON t.session_id = s.id AND t.status = 'submitted'
+            WHERE s.dataset = 'public' AND s.completed_at IS NOT NULL
+            GROUP BY s.id
+            """
+        ) as cursor:
+            rows = await cursor.fetchall()
+    return [float(score) for sid, score in rows if sid != exclude_session_id]

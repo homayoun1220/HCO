@@ -1,0 +1,54 @@
+# Public self-test ("Human vs AI")
+
+Route: `/test` (linked from the language page). No Prolific parameters.
+
+## Flow
+
+1. `POST /api/session/start {"mode": "self_test"}` creates a session with
+   `dataset = 'public'`. Any Prolific fields sent are discarded. The response
+   has the fixed schedule (`block_order`: number sequences plus 4 random
+   self-test families, round-robin, no family twice in a row) and
+   `time_limit_s` (180).
+2. The client issues trials in schedule order. The server rejects
+   out-of-order or replayed indices (409) and new trials after 180 s + 2 s
+   grace ("Time is up"). A trial already running may still be submitted.
+   Difficulty adapts per family (staircase, see CHALLENGE_PLUGINS.md).
+3. `POST /api/session/complete` returns the score but **never the Prolific
+   completion code** for non-study sessions.
+4. `GET /api/selftest/results/{session_id}` (public sessions only):
+   - per family: trials, passed, accuracy, max level passed, mean latency of
+     passed trials, `tau_h = floor(mean delta_resp / mean pass latency)`;
+   - overall: score (sum of difficulty over passed trials), accuracy,
+     passed per minute, pooled `tau_h = floor(sum delta / sum latency)` over
+     passed trials;
+   - percentile of the score among other completed public sessions (only
+     with >= 10 of them; ties count half);
+   - the strongest AI per family: `analysis/solver_results.csv` through the
+     solver baseline (number sequences), and live (non-dry-run) rows of
+     `analysis/ai_benchmark_results*.csv` from the AI benchmark harness.
+     Families with no AI data show "not measured".
+
+## Storage separation
+
+`sessions.dataset` is set once, from the mode: `study` (standard,
+speed_trial), `public` (self_test) or `lab`. The migration marks all
+existing sessions `study`, except earlier lab sessions. The CSV export
+(both variants), the admin session list and the admin statistics read only
+study data; tests check that self-test sessions never appear in them.
+
+## Share card
+
+Drawn on the client (canvas, 1080x1080 PNG), shared with the Web Share API
+or downloaded. It contains scores, per-family tau_h and the site address.
+It has no session id, nickname, date or other identifier
+(`frontend/src/selftest/results.test.js`).
+
+## Open questions for the researchers
+
+- Whether public self-test data may be used in publications needs ethics
+  approval and consent text. The current notice says it is used only for
+  the percentiles and comparisons shown in the app.
+- Percentiles mix sessions with different family mixes. The score rewards
+  difficulty, so it is comparable only roughly.
+- `HCO_SELFTEST_SECONDS` changes the duration; it exists for local
+  development and screenshots only.

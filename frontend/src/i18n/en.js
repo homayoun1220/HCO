@@ -1,5 +1,6 @@
 import tasks from './tasks.en'
 import lab from './lab.en'
+import selftest from './selftest.en'
 
 export default {
   lang: {
@@ -173,4 +174,5 @@ export default {
   },
   tasks,
   lab,
+  selftest,
 }

@@ -1,6 +1,7 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import LanguageSelector from '../components/LanguageSelector'
+import { useT } from '../i18n/LanguageContext'
 
 const LANG_PICKED_KEY = 'hco_lang_picked'
 
@@ -15,6 +16,7 @@ export function hasPickedLanguageThisSession() {
 /** Page 1 — full-screen language selection (always shown at /). */
 export default function Language() {
   const navigate = useNavigate()
+  const t = useT()
 
   const handleSelect = () => {
     markLanguagePicked()
@@ -31,6 +33,11 @@ export default function Language() {
           className="w-full max-w-3xl"
         >
           <LanguageSelector prominent onSelect={handleSelect} />
+          <p className="text-center mt-8">
+            <Link to="/test" className="text-sm text-gray-400 hover:text-accent underline-offset-4 hover:underline">
+              {t('selftest.entry')}
+            </Link>
+          </p>
         </motion.div>
       </main>
     </div>
