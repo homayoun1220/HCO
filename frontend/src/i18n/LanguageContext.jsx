@@ -58,6 +58,18 @@ export function LanguageProvider({ children }) {
   )
 }
 
+// A fixed language that is not persisted: for the embed widget, whose
+// language comes from the embedding page and must not change the user's
+// stored preference on the HCO site.
+export function StaticLanguageProvider({ lang, children }) {
+  const code = LANGUAGES[lang] ? lang : 'en'
+  const value = useMemo(
+    () => ({ lang: code, setLang: () => {}, t: (key, vars) => translate(code, key, vars), hasSelectedLanguage: true }),
+    [code],
+  )
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
+}
+
 export function useLanguage() {
   const ctx = useContext(LanguageContext)
   if (!ctx) throw new Error('useLanguage must be used within LanguageProvider')

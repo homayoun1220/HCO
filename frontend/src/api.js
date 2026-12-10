@@ -65,3 +65,24 @@ export const setSelfTestNickname = (sessionId, nickname) =>
   api.post('/api/selftest/nickname', { session_id: sessionId, nickname })
 
 export const fetchLeaderboard = (day) => api.get('/api/leaderboard', { params: day ? { day } : {} })
+
+// Embed widget (/v1/widget): public site key + embedding page origin.
+export const widgetConfig = (siteKey, origin) =>
+  api.get('/v1/widget/config', { params: { site_key: siteKey, origin } })
+
+export const widgetChallenge = (siteKey, origin, identity, session, family) =>
+  api.post('/v1/widget/challenges', {
+    site_key: siteKey,
+    origin,
+    identity,
+    session,
+    ...(family ? { family } : {}),
+  })
+
+export const widgetAnswer = (siteKey, origin, challenge, response) =>
+  api.post(`/v1/widget/challenges/${challenge.challenge_id}/answer`, {
+    site_key: siteKey,
+    origin,
+    response,
+    binding: challenge.binding,
+  })
