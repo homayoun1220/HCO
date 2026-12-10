@@ -139,3 +139,16 @@ def test_changed_generator_output_is_detected():
     mark = storage.marker("shape_count", stored)
     with pytest.raises(storage.RebuildMismatch, match="differs"):
         storage.rebuild("shape_count", 6, 2, mark)  # wrong seed stands in for a changed generator
+
+
+@pytest.mark.parametrize("name", challenges.names())
+def test_generated_data_is_json_native(name):
+    """Public and stored challenge data must survive a JSON round trip
+    unchanged (no tuples, sets or numpy scalars): the API returns JSON and
+    the seed-only rebuild is compared with what was shown."""
+    family = challenges.get(name)
+    for difficulty in range(family.min_difficulty, family.max_difficulty + 1):
+        for seed in range(40):
+            ch = family.generate(seed, difficulty)
+            assert json.loads(json.dumps(ch.public)) == ch.public, (name, difficulty, seed)
+            assert json.loads(json.dumps(ch.stored)) == ch.stored, (name, difficulty, seed)

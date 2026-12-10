@@ -53,7 +53,7 @@ class StroopFamily(ChoiceFamily):
                 "prompt_params": {},
                 "images": [],
                 # The client prints t(word) in the ink colour.
-                "stimulus": {"type": "word", "word": word, "ink": ink, "ink_rgb": COLORS[ink]},
+                "stimulus": {"type": "word", "word": word, "ink": ink, "ink_rgb": list(COLORS[ink])},
                 "options": [{"color_key": c} for c in options],
             },
             {"correct_index": options.index(answer), "rule": rule, "congruent": word == ink},

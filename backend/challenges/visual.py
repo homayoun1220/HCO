@@ -211,7 +211,7 @@ class MentalRotationFamily(ChoiceFamily):
                 "images": [left, right],
                 "options": [{"label_key": "same"}, {"label_key": "mirrored"}],
             },
-            {"correct_index": 1 if mirrored else 0, "cells": sorted(cells), "rotation_deg": round(diff, 1)},
+            {"correct_index": 1 if mirrored else 0, "cells": [list(c) for c in sorted(cells)], "rotation_deg": round(diff, 1)},
         )
 
     @staticmethod
