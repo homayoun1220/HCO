@@ -92,11 +92,17 @@ def draw_clutter(img: Image.Image, rng: random.Random, n_lines: int) -> None:
 
 
 def add_noise(img: Image.Image, rng: random.Random, sigma: float) -> Image.Image:
+    """Sparse speckle noise; `sigma` sets its strength (density = sigma/400).
+
+    Speckle instead of per-pixel Gaussian noise keeps PNGs small (~20-35 KB
+    instead of ~300 KB) while still degrading the image for humans and models.
+    """
     if sigma <= 0:
         return img
     np_rng = np.random.default_rng(rng.getrandbits(64))
-    arr = np.asarray(img, dtype=np.float32)
-    arr = np.clip(arr + np_rng.normal(0, sigma, arr.shape), 0, 255).astype(np.uint8)
+    arr = np.array(img)
+    mask = np_rng.random(arr.shape[:2]) < sigma / 400
+    arr[mask] = np_rng.integers(40, 200, (int(mask.sum()), 1), dtype=np.uint8)
     return Image.fromarray(arr)
 
 
