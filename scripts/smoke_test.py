@@ -81,6 +81,7 @@ def main() -> int:
                 "session_id": sid,
                 "challenge_id": cid,
                 "response": response,
+                "binding": ch["binding"],
             })
             if result.get("passed"):
                 passed += 1

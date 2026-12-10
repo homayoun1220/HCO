@@ -70,6 +70,8 @@ def test_issue_hides_private_data_and_correct_answer_passes(client, db_path, fam
 
     data = private_challenge(db_path, body["challenge_id"])
     result = submit(client, sid, body["challenge_id"], correct_response(family, data)).json()
+    assert result.pop("verdict")["payload"]["passed"] is True
+    assert result.pop("accepted") is True and result.pop("reason") == "ok"
     assert result == {
         "correct": True,
         "passed": True,

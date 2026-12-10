@@ -74,6 +74,10 @@ icons (`scripts/download-flags.sh`), so it needs network access.
 
 Use a separate `HCO_DB_PATH` for development, so that test sessions never mix with study data.
 
+## Identity binding
+
+Every challenge is derived from `HMAC(server_secret, identity, window, index)` and signed by the server with Ed25519; every verdict is signed as well. `POST /api/challenge/submit` must include the signed `binding` returned by `/api/challenge/issue`; wrong identity, window or index, forged signatures, replays and late answers are rejected. Public keys: `GET /api/keys`. Details, key variables (`HCO_SERVER_SECRET`, `HCO_SIGNING_KEY`, `HCO_SIGNING_KEYS_PREVIOUS`, `HCO_WINDOW_SECONDS`) and rotation: [docs/CRYPTO_BINDING.md](docs/CRYPTO_BINDING.md).
+
 ## Run the tests
 
 Backend tests and lint, from the repository root:
@@ -178,7 +182,8 @@ Open **`/admin`** after setting `HCO_ADMIN_PASSWORD` on the backend.
 | GET | `/api/health` | — | Health check |
 | POST | `/api/session/start` | — | Create a session (`mode`: `standard` or `speed_trial`) |
 | POST | `/api/challenge/issue` | — | Issue a challenge |
-| POST | `/api/challenge/submit` | — | Submit a response |
+| POST | `/api/challenge/submit` | — | Submit a response with the signed `binding`; returns a signed verdict |
+| GET | `/api/keys` | — | Ed25519 public keys for verifying challenges and verdicts |
 | POST | `/api/session/complete` | — | Complete a session; returns the completion code |
 | GET | `/api/solver-baseline` | — | Automated-solver baseline from `analysis/solver_results.csv` |
 | POST | `/api/admin/login` | password | Returns the admin bearer token |

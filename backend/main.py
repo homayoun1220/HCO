@@ -1,5 +1,7 @@
 """FastAPI backend for HCO human study."""
 
+import hmac
+import json
 import os
 import random
 import secrets
@@ -17,6 +19,7 @@ import crypto
 import db
 import leaderboard
 import selftest
+import windows
 import solver_baseline
 from admin_routes import router as admin_router
 import challenges
@@ -86,6 +89,8 @@ class ChallengeSubmitRequest(BaseModel):
     session_id: str
     challenge_id: str
     response: Dict[str, Any]
+    # The signed challenge envelope exactly as returned by /api/challenge/issue.
+    binding: Dict[str, Any]
 
 
 class SessionCompleteRequest(BaseModel):
@@ -181,6 +186,12 @@ async def challenge_issue(body: ChallengeIssueRequest, request: Request):
         raise HTTPException(status_code=400, detail=f"Family not part of this session: {body.family}")
     family = challenges.get(body.family)
 
+    # Asking again for an issued slot returns that same challenge with its
+    # original issue time: no re-rolling, and the deadline keeps running.
+    existing = await db.find_issued_trial(body.session_id, body.family, body.trial_index)
+    if existing is not None:
+        return _reissue(existing, body)
+
     if session.get("mode") == "self_test":
         # The schedule is fixed at session start; trials must follow it in
         # order, and no new trial starts after the time limit.
@@ -191,13 +202,7 @@ async def challenge_issue(body: ChallengeIssueRequest, request: Request):
         if _elapsed(session) > selftest.DURATION_S + selftest.GRACE_S:
             raise HTTPException(status_code=409, detail="Time is up")
 
-    window_id = f"{body.session_id}:{body.family}:{body.trial_index}"
-    nonce = crypto.generate_nonce(window_id)
-    challenge_id = crypto.compute_binding_tag(
-        session["participant_id"], window_id, body.trial_index, nonce
-    )
-    # The seed comes from the binding tag: reproducible and identity-bound.
-    seed = crypto.seed_from_binding_tag(challenge_id)
+    identity = session["participant_id"]
     mode = session.get("mode")
     if mode == "lab" and body.difficulty is not None:
         difficulty, difficulty_source = family.clamp_difficulty(body.difficulty), "chosen"
@@ -206,30 +211,57 @@ async def challenge_issue(body: ChallengeIssueRequest, request: Request):
         difficulty, difficulty_source = staircase.DEFAULT.next_level(family, history), "staircase"
     else:
         difficulty, difficulty_source = family.default_difficulty, "fixed"
-    challenge = family.generate(seed, difficulty)
 
-    t_issue = time.time()
-    delta_resp = challenge.delta_resp
-
-    await db.issue_challenge(
-        participant_id=session["participant_id"],
-        session_id=body.session_id,
-        family=body.family,
-        trial_index=body.trial_index,
-        challenge_id=challenge_id,
-        t_issue=t_issue,
-        delta_resp=delta_resp,
-        # Self-test and lab: seed + difficulty + fingerprint only; rebuilt on submit.
-        challenge_data=(
-            storage.marker(body.family, challenge.stored)
-            if session.get("dataset") in storage.SEED_ONLY_DATASETS
-            else challenge.stored
-        ),
-        nonce=nonce,
-        difficulty=challenge.difficulty,
-        seed=str(seed),
-        difficulty_source=difficulty_source,
-    )
+    # Challenge j of this identity in window d: tag = H(secret, identity, d, j),
+    # and the challenge is generated from the tag. If a concurrent issue took
+    # the same j, the insert fails and the next j is used.
+    for _attempt in range(8):
+        window = windows.current_window()
+        index = await db.next_binding_index(identity, window)
+        challenge_id = crypto.binding_tag(identity, window, index)
+        seed = crypto.seed_from_binding_tag(challenge_id)
+        challenge = family.generate(seed, difficulty)
+        t_issue = time.time()
+        delta_resp = challenge.delta_resp
+        envelope = crypto.sign(crypto.TYP_CHALLENGE, {
+            "tag": challenge_id,
+            "identity": identity,
+            "window": window,
+            "index": index,
+            "trial_index": body.trial_index,
+            "family": body.family,
+            "difficulty": challenge.difficulty,
+            "delta_resp": delta_resp,
+            "issued_at": t_issue,
+            "expires_at": t_issue + delta_resp,
+            "content_sha256": crypto.content_hash(challenge.public),
+        })
+        inserted = await db.issue_challenge(
+            participant_id=identity,
+            session_id=body.session_id,
+            family=body.family,
+            trial_index=body.trial_index,
+            challenge_id=challenge_id,
+            t_issue=t_issue,
+            delta_resp=delta_resp,
+            # Self-test and lab: seed + difficulty + fingerprint only; rebuilt on submit.
+            challenge_data=(
+                storage.marker(body.family, challenge.stored)
+                if session.get("dataset") in storage.SEED_ONLY_DATASETS
+                else challenge.stored
+            ),
+            nonce=None,
+            difficulty=challenge.difficulty,
+            seed=str(seed),
+            difficulty_source=difficulty_source,
+            window_index=window,
+            challenge_sig=json.dumps(envelope),
+            binding_index=index,
+        )
+        if inserted:
+            break
+    else:
+        raise HTTPException(status_code=503, detail="Could not issue a challenge; try again")
 
     return {
         "challenge_id": challenge_id,
@@ -238,6 +270,33 @@ async def challenge_issue(body: ChallengeIssueRequest, request: Request):
         "difficulty": challenge.difficulty,
         "difficulty_source": difficulty_source,
         "t_issue": t_issue,
+        "window": window,
+        "binding": envelope,
+    }
+
+
+def _reissue(trial: Dict[str, Any], body: ChallengeIssueRequest) -> Dict[str, Any]:
+    """Serve an already-issued challenge again: same content, same signed
+    binding and the original issue time, so the deadline keeps running."""
+    if trial["session_id"] != body.session_id:
+        raise HTTPException(status_code=403, detail="Session mismatch")
+    if trial["status"] == "submitted":
+        raise HTTPException(status_code=409, detail="Challenge already answered")
+    if not trial.get("challenge_sig"):
+        raise HTTPException(status_code=409, detail="Challenge was issued before binding signatures; continue")
+    family = challenges.get(trial["family"])
+    challenge = family.generate(int(trial["seed"]), int(trial["difficulty"]))
+    envelope = json.loads(trial["challenge_sig"])
+    return {
+        "challenge_id": trial["challenge_id"],
+        "challenge_data": challenge.public,
+        "delta_resp": trial["delta_resp"],
+        "difficulty": challenge.difficulty,
+        "difficulty_source": trial.get("difficulty_source"),
+        "t_issue": trial["t_issue"],
+        "window": trial["window_index"],
+        "binding": envelope,
+        "reissued": True,
     }
 
 
@@ -248,11 +307,16 @@ async def challenge_submit(body: ChallengeSubmitRequest, request: Request):
     if trial is None:
         raise HTTPException(status_code=404, detail="Challenge not found")
 
+    if trial["session_id"] != body.session_id:
+        raise HTTPException(status_code=403, detail="Session mismatch")
+
     if trial["status"] == "submitted":
         raise HTTPException(status_code=409, detail="Challenge already submitted")
 
-    if trial["session_id"] != body.session_id:
-        raise HTTPException(status_code=403, detail="Session mismatch")
+    try:
+        check_binding(trial, body.binding)
+    except crypto.BindingError as exc:
+        raise HTTPException(status_code=403, detail=f"Binding rejected: {exc}") from exc
 
     t_recv = time.time()
     t_issue = trial["t_issue"]
@@ -270,8 +334,24 @@ async def challenge_submit(body: ChallengeSubmitRequest, request: Request):
     latency_fail = latency > delta_resp
     correctness_fail = not correct and not latency_fail
     passed = correct and not latency_fail
+    reason = "late" if latency_fail else ("ok" if correct else "incorrect")
 
-    await db.submit_trial(
+    verdict = crypto.sign(crypto.TYP_VERDICT, {
+        "tag": trial["challenge_id"],
+        "identity": trial["participant_id"],
+        "window": trial["window_index"],
+        "index": trial["binding_index"],
+        "trial_index": trial["trial_index"],
+        "family": trial["family"],
+        "correct": correct,
+        "passed": passed,
+        "accepted": passed,
+        "reason": reason,
+        "latency": round(latency, 4),
+        "verified_at": t_recv,
+    })
+
+    recorded = await db.submit_trial(
         challenge_id=body.challenge_id,
         t_recv=t_recv,
         latency=latency,
@@ -281,7 +361,10 @@ async def challenge_submit(body: ChallengeSubmitRequest, request: Request):
         correctness_fail=correctness_fail,
         # Verified above with the full response; never persist raw audio.
         response_raw=redact_response(body.response),
+        verdict_sig=json.dumps(verdict),
     )
+    if not recorded:  # lost a race against another submission of the same challenge
+        raise HTTPException(status_code=409, detail="Challenge already submitted")
 
     return {
         "correct": correct,
@@ -289,6 +372,45 @@ async def challenge_submit(body: ChallengeSubmitRequest, request: Request):
         "latency": latency,
         "latency_fail": latency_fail,
         "correctness_fail": correctness_fail,
+        "accepted": passed,
+        "reason": reason,
+        "verdict": verdict,
+    }
+
+
+def check_binding(trial: Dict[str, Any], envelope: Any) -> Dict[str, Any]:
+    """Verify an answer's binding (H1): the server's own signature over the
+    challenge, every bound field against the issued trial, and the HMAC tag
+    recomputed from identity, window and index. Raises crypto.BindingError."""
+    payload = crypto.verify_envelope(envelope, crypto.TYP_CHALLENGE)
+    if payload.get("tag") != trial["challenge_id"]:
+        raise crypto.BindingError("binding belongs to another challenge")
+    if payload.get("identity") != trial["participant_id"]:
+        raise crypto.BindingError("wrong identity")
+    if trial.get("window_index") is None or payload.get("window") != trial["window_index"]:
+        raise crypto.BindingError("wrong window")
+    if trial.get("binding_index") is None or payload.get("index") != trial["binding_index"]:
+        raise crypto.BindingError("wrong index")
+    try:
+        expected = crypto.binding_tag(payload["identity"], payload["window"], payload["index"])
+    except (TypeError, ValueError) as exc:
+        raise crypto.BindingError("malformed binding fields") from exc
+    if not hmac.compare_digest(expected, trial["challenge_id"]):
+        raise crypto.BindingError("binding tag mismatch")
+    return payload
+
+
+@app.get("/api/keys")
+async def signing_keys(request: Request):
+    """Ed25519 public keys for verifying signed challenges and verdicts offline."""
+    limiter.check(request, "read_ip")
+    return {
+        "keys": crypto.public_keys(),
+        "signature": "Ed25519 over the canonical JSON of `payload` (sorted keys, no spaces, ASCII)",
+        "envelope": {"payload": "{..., typ}", "kid": "key id", "sig": "base64url signature"},
+        "types": [crypto.TYP_CHALLENGE, crypto.TYP_VERDICT],
+        "binding_tag": "HMAC-SHA256(server_secret, 'hco.binding.v1' | len-prefixed identity | window | index)",
+        "window_seconds": windows.WINDOW_SECONDS,
     }
 
 

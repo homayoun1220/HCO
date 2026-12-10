@@ -29,6 +29,12 @@ services:
       HCO_DB_PATH: /data/hco_study.db
       HCO_COMPLETION_CODE: ${HCO_COMPLETION_CODE:-HCO-STUDY-COMPLETE}
       HCO_ADMIN_PASSWORD: ${HCO_ADMIN_PASSWORD:-}
+      # Identity binding (docs/CRYPTO_BINDING.md). Empty: keys are generated
+      # once into the data volume (/data/*.key, mode 0600) and reused.
+      HCO_SERVER_SECRET: ${HCO_SERVER_SECRET:-}
+      HCO_SIGNING_KEY: ${HCO_SIGNING_KEY:-}
+      HCO_SIGNING_KEYS_PREVIOUS: ${HCO_SIGNING_KEYS_PREVIOUS:-}
+      HCO_WINDOW_SECONDS: ${HCO_WINDOW_SECONDS:-3600}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
     volumes:
       - hco-db-data:/data

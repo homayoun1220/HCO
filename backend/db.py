@@ -86,6 +86,16 @@ async def _migrate(db: aiosqlite.Connection) -> None:
         await db.execute("ALTER TABLE trials ADD COLUMN seed TEXT")
     if "difficulty_source" not in trial_columns:
         await db.execute("ALTER TABLE trials ADD COLUMN difficulty_source TEXT")
+    # Identity binding (crypto.py): time window of the challenge and the
+    # server's Ed25519 signatures over the issued challenge and the verdict.
+    if "window_index" not in trial_columns:
+        await db.execute("ALTER TABLE trials ADD COLUMN window_index INTEGER")
+    if "challenge_sig" not in trial_columns:
+        await db.execute("ALTER TABLE trials ADD COLUMN challenge_sig TEXT")
+    if "binding_index" not in trial_columns:
+        await db.execute("ALTER TABLE trials ADD COLUMN binding_index INTEGER")
+    if "verdict_sig" not in trial_columns:
+        await db.execute("ALTER TABLE trials ADD COLUMN verdict_sig TEXT")
     await db.commit()
 
 
@@ -159,15 +169,20 @@ async def issue_challenge(
     difficulty: Optional[int] = None,
     seed: Optional[str] = None,
     difficulty_source: Optional[str] = None,
-) -> None:
+    window_index: Optional[int] = None,
+    challenge_sig: Optional[str] = None,
+    binding_index: Optional[int] = None,
+) -> bool:
+    """Insert an issued trial. False if a trial with this binding tag exists."""
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute(
+        cursor = await db.execute(
             """
-            INSERT INTO trials (
+            INSERT OR IGNORE INTO trials (
                 participant_id, session_id, family, trial_index, challenge_id,
                 t_issue, delta_resp, challenge_data, nonce, status, created_at,
-                difficulty, seed, difficulty_source
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', ?, ?, ?, ?)
+                difficulty, seed, difficulty_source, window_index, challenge_sig,
+                binding_index
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 participant_id,
@@ -183,9 +198,13 @@ async def issue_challenge(
                 difficulty,
                 seed,
                 difficulty_source,
+                window_index,
+                challenge_sig,
+                binding_index,
             ),
         )
         await db.commit()
+        return cursor.rowcount == 1
 
 
 async def family_history(session_id: str, family: str) -> List[Tuple[Optional[int], Optional[bool]]]:
@@ -225,15 +244,18 @@ async def submit_trial(
     latency_fail: bool,
     correctness_fail: bool,
     response_raw: Dict[str, Any],
-) -> None:
+    verdict_sig: Optional[str] = None,
+) -> bool:
+    """Record an answer once. False if the trial was already answered (replay),
+    including a concurrent submission that won the race."""
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute(
+        cursor = await db.execute(
             """
             UPDATE trials SET
                 t_recv = ?, latency = ?, correct = ?, passed = ?,
                 latency_fail = ?, correctness_fail = ?,
-                response_raw = ?, status = 'submitted'
-            WHERE challenge_id = ?
+                response_raw = ?, status = 'submitted', verdict_sig = ?
+            WHERE challenge_id = ? AND status = 'issued'
             """,
             (
                 t_recv,
@@ -243,10 +265,12 @@ async def submit_trial(
                 latency_fail,
                 correctness_fail,
                 json.dumps(response_raw),
+                verdict_sig,
                 challenge_id,
             ),
         )
         await db.commit()
+        return cursor.rowcount == 1
 
 
 async def count_submitted_trials(session_id: str) -> int:
@@ -606,6 +630,28 @@ async def get_speed_trial_stats() -> List[Dict[str, Any]]:
 # --------------------------------------------------------------------------
 # Public self-test (dataset = 'public')
 # --------------------------------------------------------------------------
+
+async def find_issued_trial(session_id: str, family: str, trial_index: int) -> Optional[Dict[str, Any]]:
+    """The trial already issued for this slot of the session, if any."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM trials WHERE session_id = ? AND family = ? AND trial_index = ? ORDER BY id DESC LIMIT 1",
+            (session_id, family, trial_index),
+        ) as cursor:
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
+
+async def next_binding_index(participant_id: str, window_index: int) -> int:
+    """Next challenge index j for this identity in this window."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT COALESCE(MAX(binding_index) + 1, 0) FROM trials WHERE participant_id = ? AND window_index = ?",
+            (participant_id, window_index),
+        ) as cursor:
+            return (await cursor.fetchone())[0]
+
 
 async def count_issued_trials(session_id: str) -> int:
     async with aiosqlite.connect(DB_PATH) as db:
