@@ -14,9 +14,9 @@ from pydantic import BaseModel
 
 import crypto
 import db
-import privacy
 from admin_routes import router as admin_router
 from challenges import attention, biometric, perceptual, reasoning
+from privacy import redact_response
 
 FAMILIES = ["perceptual", "reasoning", "attention", "biometric"]
 TRIALS_PER_FAMILY = 5
@@ -210,7 +210,7 @@ async def challenge_submit(body: ChallengeSubmitRequest):
         latency_fail=latency_fail,
         correctness_fail=correctness_fail,
         # Verified above with the full response; never persist raw audio.
-        response_raw=privacy.redact_response(body.response),
+        response_raw=redact_response(body.response),
     )
 
     return {
