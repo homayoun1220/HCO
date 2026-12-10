@@ -7,6 +7,8 @@ from typing import Any, Dict, List, Optional
 
 import aiosqlite
 
+import privacy
+
 DB_PATH = os.environ.get("HCO_DB_PATH", os.path.join(os.path.dirname(__file__), "hco_study.db"))
 
 SCHEMA = """
@@ -263,6 +265,9 @@ async def export_trials_csv(clean_only: bool = False) -> str:
         values = []
         for h in headers:
             val = row[h]
+            if h == "response_raw":
+                # Rows stored before audio redaction may still contain audio.
+                val = privacy.redact_response_json(val)
             if val is None:
                 values.append("")
             elif isinstance(val, str) and ("," in val or '"' in val):
