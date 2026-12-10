@@ -11,7 +11,7 @@ export default function Lab() {
   const t = useT()
   const [families, setFamilies] = useState([])
   const [family, setFamily] = useState('')
-  const [difficulty, setDifficulty] = useState(1)
+  const [difficulty, setDifficulty] = useState('auto')
   const [challenge, setChallenge] = useState(null)
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
@@ -41,7 +41,7 @@ export default function Lab() {
         const { data } = await startSession('', '', { mode: 'lab' })
         sessionRef.current = data.session_id
       }
-      const { data } = await issueChallenge(sessionRef.current, family, indexRef.current++, { difficulty })
+      const { data } = await issueChallenge(sessionRef.current, family, indexRef.current++, { difficulty: difficulty === 'auto' ? null : difficulty })
       submittedRef.current = false
       setChallenge(data)
       setRunning(true)
@@ -93,9 +93,10 @@ export default function Lab() {
             {t('lab.difficulty')}
             <select
               value={difficulty}
-              onChange={(e) => setDifficulty(Number(e.target.value))}
+              onChange={(e) => setDifficulty(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}
               className="bg-card border border-[#2a2a38] rounded-lg px-3 py-2 text-white text-sm"
             >
+              <option value="auto">{t('lab.auto')}</option>
               {Array.from({ length: (meta?.max_difficulty ?? 1) - (meta?.min_difficulty ?? 1) + 1 }, (_, i) => (meta?.min_difficulty ?? 1) + i).map(
                 (d) => (
                   <option key={d} value={d}>
@@ -122,6 +123,7 @@ export default function Lab() {
             <div className="flex justify-between items-center mb-4 text-sm text-gray-400">
               <span>
                 {t(`tasks.families.${challenge.challenge_data.family}`)} · {t('lab.difficulty')} {challenge.difficulty}
+                {challenge.difficulty_source === 'staircase' ? ` (${t('lab.adaptive')})` : ''}
               </span>
               <div className="scale-50 origin-right -my-8">
                 <Timer

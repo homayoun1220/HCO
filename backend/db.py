@@ -3,7 +3,7 @@
 import json
 import os
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import aiosqlite
 
@@ -71,6 +71,8 @@ async def _migrate(db: aiosqlite.Connection) -> None:
         await db.execute("ALTER TABLE trials ADD COLUMN difficulty INTEGER")
     if "seed" not in trial_columns:
         await db.execute("ALTER TABLE trials ADD COLUMN seed TEXT")
+    if "difficulty_source" not in trial_columns:
+        await db.execute("ALTER TABLE trials ADD COLUMN difficulty_source TEXT")
     await db.commit()
 
 
@@ -141,6 +143,7 @@ async def issue_challenge(
     nonce: str,
     difficulty: Optional[int] = None,
     seed: Optional[str] = None,
+    difficulty_source: Optional[str] = None,
 ) -> None:
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
@@ -148,8 +151,8 @@ async def issue_challenge(
             INSERT INTO trials (
                 participant_id, session_id, family, trial_index, challenge_id,
                 t_issue, delta_resp, challenge_data, nonce, status, created_at,
-                difficulty, seed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', ?, ?, ?)
+                difficulty, seed, difficulty_source
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', ?, ?, ?, ?)
             """,
             (
                 participant_id,
@@ -164,9 +167,21 @@ async def issue_challenge(
                 utc_now(),
                 difficulty,
                 seed,
+                difficulty_source,
             ),
         )
         await db.commit()
+
+
+async def family_history(session_id: str, family: str) -> List[Tuple[Optional[int], Optional[bool]]]:
+    """(difficulty, passed) of a session's trials of one family, oldest first."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        cursor = await db.execute(
+            "SELECT difficulty, passed FROM trials WHERE session_id = ? AND family = ? ORDER BY id",
+            (session_id, family),
+        )
+        rows = await cursor.fetchall()
+    return [(r[0], None if r[1] is None else bool(r[1])) for r in rows]
 
 
 async def get_trial_by_challenge_id(challenge_id: str) -> Optional[Dict[str, Any]]:
@@ -250,7 +265,7 @@ async def export_trials_csv(clean_only: bool = False) -> str:
             SELECT t.id, t.participant_id, t.session_id, t.family, t.trial_index,
                    t.challenge_id, t.t_issue, t.t_recv, t.latency, t.correct, t.passed,
                    t.latency_fail, t.correctness_fail, t.delta_resp, t.response_raw,
-                   t.status, t.created_at, s.mode, t.difficulty, t.seed
+                   t.status, t.created_at, s.mode, t.difficulty, t.seed, t.difficulty_source
             FROM trials t
             JOIN sessions s ON s.id = t.session_id
             WHERE s.mode IN ('standard', 'speed_trial')
@@ -274,7 +289,7 @@ async def export_trials_csv(clean_only: bool = False) -> str:
             rows = await cursor.fetchall()
 
     if not rows:
-        return "id,participant_id,session_id,family,trial_index,challenge_id,t_issue,t_recv,latency,correct,passed,latency_fail,correctness_fail,delta_resp,response_raw,status,created_at,mode,difficulty,seed\n"
+        return "id,participant_id,session_id,family,trial_index,challenge_id,t_issue,t_recv,latency,correct,passed,latency_fail,correctness_fail,delta_resp,response_raw,status,created_at,mode,difficulty,seed,difficulty_source\n"
 
     headers = rows[0].keys()
     lines = [",".join(headers)]

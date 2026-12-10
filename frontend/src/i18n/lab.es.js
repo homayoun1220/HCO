@@ -3,6 +3,8 @@ export default {
   subtitle: 'Prueba cualquier familia de desafíos con cualquier dificultad. Las respuestas del laboratorio no se mezclan con los datos del estudio.',
   family: 'Familia',
   difficulty: 'Dificultad',
+  auto: 'Automática (adaptativa)',
+  adaptive: 'adaptativa',
   start: 'Nuevo desafío',
   correct: 'Correcto',
   wrong: 'Incorrecto',

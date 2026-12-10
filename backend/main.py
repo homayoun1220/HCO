@@ -17,6 +17,7 @@ import db
 import solver_baseline
 from admin_routes import router as admin_router
 import challenges
+from challenges import staircase
 from privacy import redact_response
 
 FAMILIES = ["perceptual", "reasoning", "attention", "biometric"]
@@ -165,9 +166,14 @@ async def challenge_issue(body: ChallengeIssueRequest):
     )
     # The seed comes from the binding tag: reproducible and identity-bound.
     seed = crypto.seed_from_binding_tag(challenge_id)
-    difficulty = family.default_difficulty
-    if session.get("mode") == "lab" and body.difficulty is not None:
-        difficulty = body.difficulty
+    mode = session.get("mode")
+    if mode == "lab" and body.difficulty is not None:
+        difficulty, difficulty_source = family.clamp_difficulty(body.difficulty), "chosen"
+    elif mode in staircase.ADAPTIVE_MODES:
+        history = await db.family_history(body.session_id, body.family)
+        difficulty, difficulty_source = staircase.DEFAULT.next_level(family, history), "staircase"
+    else:
+        difficulty, difficulty_source = family.default_difficulty, "fixed"
     challenge = family.generate(seed, difficulty)
 
     t_issue = time.time()
@@ -185,6 +191,7 @@ async def challenge_issue(body: ChallengeIssueRequest):
         nonce=nonce,
         difficulty=challenge.difficulty,
         seed=str(seed),
+        difficulty_source=difficulty_source,
     )
 
     return {
@@ -192,6 +199,7 @@ async def challenge_issue(body: ChallengeIssueRequest):
         "challenge_data": challenge.public,
         "delta_resp": delta_resp,
         "difficulty": challenge.difficulty,
+        "difficulty_source": difficulty_source,
         "t_issue": t_issue,
     }
 
