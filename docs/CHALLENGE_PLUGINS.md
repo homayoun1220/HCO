@@ -70,3 +70,14 @@ reads the payload can answer them. They measure human throughput under time
 pressure; the HCO bound there rests on latency, not on secrecy. The image
 families only send pixels. The AI benchmark (analysis/ai_benchmark.py) gives
 models rendered frames, not the raw payload.
+
+## Adaptive difficulty
+
+`challenges/staircase.py`: in `self_test` and `lab` sessions the server
+picks each trial's difficulty with a 2-up/1-down staircase per (session,
+family): two passes in a row raise the level, a failure or an unanswered
+trial lowers it (converges near 70.7% pass rate, Levitt 1971). The state is
+replayed from the session's trials, so there is no separate table. Every
+trial stores `difficulty`, `seed` and `difficulty_source` (`fixed` in the
+study, `staircase`, or `chosen` for an explicit lab level); all three are in
+the CSV export. Standard and speed-trial sessions stay at fixed difficulty.
