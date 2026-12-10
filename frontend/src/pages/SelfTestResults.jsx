@@ -4,6 +4,7 @@ import { fetchSelfTestResults } from '../api'
 import { useT } from '../i18n/LanguageContext'
 import { verdict } from '../selftest/results'
 import { shareCard } from '../selftest/card'
+import NicknameForm from '../components/NicknameForm'
 
 function Stat({ label, value, hint }) {
   return (
@@ -73,6 +74,12 @@ export default function SelfTestResults() {
           />
         </div>
 
+        {results.plausible === false && (
+          <p className="mb-6 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+            {t('selftest.results.notRanked')}
+          </p>
+        )}
+
         <h2 className="text-lg font-semibold mb-3">{t('selftest.results.perFamily')}</h2>
         <div className="overflow-x-auto rounded-xl border border-[#2a2a38] mb-3">
           <table className="w-full text-sm" data-testid="selftest-table">
@@ -129,6 +136,8 @@ export default function SelfTestResults() {
         </div>
         <p className="text-xs text-gray-500 mb-8">{t('selftest.results.note')}</p>
 
+        {results.plausible !== false && <NicknameForm sessionId={sessionId} initial={results.nickname ?? null} />}
+
         <div className="flex flex-col sm:flex-row gap-3">
           <button
             type="button"
@@ -140,6 +149,9 @@ export default function SelfTestResults() {
           </button>
           <Link to="/test" className="px-6 py-3 rounded-xl border border-[#2a2a38] text-center">
             {t('selftest.results.again')}
+          </Link>
+          <Link to="/leaderboard" className="px-6 py-3 rounded-xl border border-[#2a2a38] text-center">
+            {t('leaderboard.view')}
           </Link>
         </div>
       </div>

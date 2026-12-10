@@ -11,11 +11,11 @@ export default {
   ],
   privacyTitle: 'Tus datos',
   privacy: [
-    'Esta prueba es independiente del estudio de investigación. No se recoge ningún ID de Prolific, nombre, correo ni audio.',
+    'Esta prueba es independiente del estudio de investigación. No se recoge ningún ID de Prolific, correo ni audio, ni ningún nombre salvo que decidas añadir un apodo a la clasificación pública después de la prueba.',
     'Guardamos un ID de sesión aleatorio, las tareas que viste, tus respuestas (elecciones, posiciones de toque y sus tiempos), los tiempos de respuesta y los niveles de dificultad.',
     'Estos datos se guardan aparte de los del estudio y se usan para calcular percentiles y las comparaciones humano-IA que muestra esta aplicación.',
     'Como la mayoría de sitios web, el servidor puede guardar registros de acceso estándar (incluidas direcciones IP); no se guardan junto a tus resultados.',
-    'Tu página de resultados solo es accesible mediante su enlace aleatorio. La tarjeta para compartir muestra solo puntuaciones.',
+    'Tu página de resultados solo es accesible mediante su enlace aleatorio. La tarjeta para compartir muestra solo puntuaciones. El apodo de la clasificación es opcional, público y puede quitarse desde la página de resultados.',
   ],
   start: 'Empezar la prueba de 3 minutos',
   starting: 'Empezando…',
@@ -28,6 +28,7 @@ export default {
   loadingResults: 'Calculando tus resultados…',
   error: 'Algo salió mal. Inténtalo de nuevo.',
   results: {
+    notRanked: 'Muchas de tus respuestas llegaron más rápido de lo que una persona puede ver y responder (menos de 0,25 s), así que este resultado no se incluye en clasificaciones ni percentiles.',
     title: 'Tus resultados',
     score: 'Puntuación',
     scoreHint: 'Suma de los niveles de dificultad de las tareas resueltas',

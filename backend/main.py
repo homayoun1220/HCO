@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 import crypto
 import db
+import leaderboard
 import selftest
 import solver_baseline
 from admin_routes import router as admin_router
@@ -86,6 +87,11 @@ class ChallengeSubmitRequest(BaseModel):
 
 class SessionCompleteRequest(BaseModel):
     session_id: str
+
+
+class NicknameRequest(BaseModel):
+    session_id: str
+    nickname: Optional[str] = None  # null removes it from the leaderboard
 
 
 @app.get("/api/health")
@@ -305,9 +311,45 @@ async def selftest_results(session_id: str):
     trials = await db.get_session_trials(session_id)
     summary = selftest.summarize(trials, session["block_order"])
     selftest.compare(summary, selftest.ai_baseline())
-    others = await db.public_session_scores(exclude_session_id=session_id)
+    others = [
+        float(sum(t["difficulty"] or 1 for t in ts if t["passed"]))
+        for sid, ts in (await db.public_session_trials()).items()
+        if sid != session_id and selftest.is_plausible(ts)
+    ]
     summary["overall"]["percentile"] = selftest.percentile(summary["overall"]["score"], others)
     summary["overall"]["peers"] = len(others)
     summary["min_peers"] = selftest.MIN_PEERS
     summary["duration_s"] = selftest.DURATION_S
+    summary["nickname"] = session.get("nickname")
+    summary["plausible"] = selftest.is_plausible(trials)
     return summary
+
+
+@app.post("/api/selftest/nickname")
+async def selftest_nickname(body: NicknameRequest):
+    """Opt in to (or out of) the daily leaderboard after a self-test."""
+    session = await db.get_session(body.session_id)
+    if session is None or session.get("dataset") != "public":
+        raise HTTPException(status_code=404, detail="Self-test not found")
+    if not session.get("completed_at"):
+        raise HTTPException(status_code=409, detail="Finish the test first")
+    nickname = None
+    if body.nickname is not None:
+        try:
+            nickname = leaderboard.clean_nickname(body.nickname)
+        except leaderboard.NicknameError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await db.set_nickname(body.session_id, nickname)
+    return {"nickname": nickname}
+
+
+@app.get("/api/leaderboard")
+async def get_leaderboard(day: Optional[str] = None):
+    """Daily leaderboard (UTC day) of self-tests whose players chose a nickname."""
+    try:
+        day = leaderboard.parse_day(day)
+    except leaderboard.NicknameError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    sessions = [s for s in await db.leaderboard_sessions(day) if selftest.is_plausible(s["trials"])]
+    entries = leaderboard.rank(sessions)
+    return {"day": day, "entries": entries, "ranked_by": "score"}

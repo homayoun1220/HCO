@@ -11,11 +11,11 @@ export default {
   ],
   privacyTitle: 'Your data',
   privacy: [
-    'This test is separate from the research study. No Prolific ID, name, email or audio is collected.',
+    'This test is separate from the research study. No Prolific ID, email or audio is collected, and no name unless you choose to add a nickname to the public leaderboard after the test.',
     'We store a random session ID, the tasks you were shown, your answers (choices, tap positions and their timing), response times and difficulty levels.',
     'This data is stored apart from the study data and is used to compute percentiles and the human-vs-AI comparisons shown in this app.',
     'Like most websites, the hosting server may keep standard access logs (including IP addresses); they are not stored with your results.',
-    'Your results page is reachable only through its random link. The shareable card shows scores only.',
+    'Your results page is reachable only through its random link. The shareable card shows scores only. A leaderboard nickname is optional, public, and can be removed from the results page.',
   ],
   start: 'Start the 3-minute test',
   starting: 'Starting…',
@@ -28,6 +28,7 @@ export default {
   loadingResults: 'Calculating your results…',
   error: 'Something went wrong. Please try again.',
   results: {
+    notRanked: 'Many of your answers came faster than a person can see and respond (under 0.25 s), so this result is not included in rankings or percentiles.',
     title: 'Your results',
     score: 'Score',
     scoreHint: 'Sum of difficulty levels of solved tasks',

@@ -1,12 +1,16 @@
 """Admin dashboard API routes."""
 
 import time
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
+import challenges
 import db
+import leaderboard
+import selftest
 from admin_analytics import build_analytics_report, build_speed_trial_report
 from admin_auth import admin_configured, issue_token, require_admin, verify_password
 
@@ -66,3 +70,36 @@ async def admin_speed_trials(_: None = Depends(require_admin)):
 @router.get("/health")
 async def admin_health(_: None = Depends(require_admin)):
     return {"status": "ok", "timestamp": time.time(), "service": "hco-backend"}
+
+
+@router.get("/human-ai-gap")
+async def admin_human_ai_gap(_: None = Depends(require_admin)):
+    """Per family: human throughput in public self-tests vs the best AI result."""
+    trials = await db.public_trials()
+    by_session = {}
+    for t in trials:
+        by_session.setdefault(t["session_id"], []).append(t)
+    excluded = sum(not selftest.is_plausible(ts) for ts in by_session.values())
+    return {
+        "families": leaderboard.human_ai_gap(trials, selftest.ai_baseline(), challenges.for_mode("self_test")),
+        "excluded_sessions": excluded,
+        "source": "public self-test sessions (completed); AI: solver benchmark + live ai_benchmark runs",
+    }
+
+
+@router.get("/leaderboard")
+async def admin_leaderboard(day: Optional[str] = None, _: None = Depends(require_admin)):
+    """Leaderboard sessions with their ids, for moderation."""
+    try:
+        day = leaderboard.parse_day(day)
+    except leaderboard.NicknameError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    sessions = await db.leaderboard_sessions(day)
+    return {"day": day, "sessions": [{"session_id": s["session_id"], "nickname": s["nickname"]} for s in sessions]}
+
+
+@router.delete("/nickname/{session_id}")
+async def admin_remove_nickname(session_id: str, _: None = Depends(require_admin)):
+    """Moderation: remove a nickname (the session's results are kept)."""
+    await db.set_nickname(session_id, None)
+    return {"removed": True}
