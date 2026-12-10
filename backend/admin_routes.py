@@ -3,7 +3,7 @@
 import time
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
@@ -11,6 +11,7 @@ import challenges
 import db
 import leaderboard
 import selftest
+from ratelimit import limiter
 from admin_analytics import build_analytics_report, build_speed_trial_report
 from admin_auth import admin_configured, issue_token, require_admin, verify_password
 
@@ -25,7 +26,8 @@ class AdminLoginRequest(BaseModel):
 
 
 @router.post("/login")
-async def admin_login(body: AdminLoginRequest):
+async def admin_login(body: AdminLoginRequest, request: Request):
+    limiter.check(request, "admin_login_ip")
     if not admin_configured():
         raise HTTPException(status_code=503, detail="Admin access is not configured")
     if not verify_password(body.password):

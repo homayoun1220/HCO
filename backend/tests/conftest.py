@@ -33,6 +33,16 @@ def admin_configured(monkeypatch):
     monkeypatch.setattr(admin_auth, "ADMIN_TOKEN_SECRET", ADMIN_TOKEN)
 
 
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """Rate-limit state is per process: start every test with empty buckets."""
+    from ratelimit import limiter
+
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
 @pytest.fixture
 def client(db_path):
     with TestClient(main.app) as c:
