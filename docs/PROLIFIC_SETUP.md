@@ -45,14 +45,19 @@ Before main collection:
 - [ ] Verify completion code appears on debrief
 - [ ] Confirm median completion time matches estimate
 
+Export needs an admin token (log in at `/admin` and use the export buttons, or):
+
 ```bash
-curl https://YOUR-API-DOMAIN/api/admin/export -o pilot_trials.csv
+TOKEN=$(curl -s -X POST https://YOUR-API-DOMAIN/api/admin/login \
+  -H 'Content-Type: application/json' \
+  -d "{\"password\": \"$HCO_ADMIN_PASSWORD\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+curl -H "Authorization: Bearer $TOKEN" https://YOUR-API-DOMAIN/api/admin/export -o pilot_trials.csv
 ```
 
 ## 4. Main collection
 
 - Target N from power analysis
-- Monitor `/api/admin/export` periodically
+- Monitor the `/admin` dashboard, or the authenticated `/api/admin/export` endpoint, periodically
 - Backup database daily:
 
 ```bash
@@ -64,6 +69,6 @@ curl https://YOUR-API-DOMAIN/api/admin/export -o pilot_trials.csv
 ```bash
 cd analysis
 python stats.py path/to/hco_study.db
-python figures.py path/to/hco_study.db
-python automated_solver_test.py   # requires GOOGLE_API_KEY
+python figures.py path/to/hco_study.db   # solver data comes from analysis/solver_results.csv (--solver-csv to change)
+python automated_solver_test.py --output new_results.csv   # needs OPENAI_API_KEY, GOOGLE_API_KEY (or GEMINI_API_KEY), ANTHROPIC_API_KEY; solvers without a key are skipped
 ```
