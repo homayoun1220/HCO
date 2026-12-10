@@ -49,3 +49,24 @@ seed is therefore:
 `backend/tests/test_plugins.py` runs the same conformance checks on every
 registered family: determinism, private keys not in the public data, the
 reference answer verifying at every difficulty, and difficulty clamping.
+
+## Families (self-test and lab)
+
+| family | interaction | answer | server check |
+|---|---|---|---|
+| shape_count, mental_rotation, odd_one_out, brief_exposure, stroop | choice | `{"choice": i}` | index equals the stored correct index |
+| visual_search | tap | `{"taps": [{t,x,y}]}` | first tap within 24 px of the T |
+| mot | mot | taps | taps mapped to the nearest final dot position (1.8 r); first k distinct picks must equal the targets |
+| sequence_memory | sequence | taps | taps mapped to grid cells; first n cells equal the sequence |
+| reaction | reaction | taps (or none) | go: first tap 100 ms..window after the cue, on the cue, and the server latency is not earlier than the foreperiod; no-go: no tap |
+
+Tap coordinates are in the task's `canvas` units, `t` in ms from when the
+task was shown. The v1 study families (reasoning, perceptual, attention,
+biometric) are unchanged and remain the only ones in standard sessions.
+
+**Limitation.** Client-animated tasks (mot, sequence_memory, reaction, and
+the v1 attention task) send what the client must render, so a script that
+reads the payload can answer them. They measure human throughput under time
+pressure; the HCO bound there rests on latency, not on secrecy. The image
+families only send pixels. The AI benchmark (analysis/ai_benchmark.py) gives
+models rendered frames, not the raw payload.

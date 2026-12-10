@@ -71,6 +71,10 @@ class ChallengeFamily:
         """A correct answer for a stored challenge (tests and the dry-run benchmark oracle)."""
         raise NotImplementedError
 
+    def reference_latency(self, challenge: Dict[str, Any]) -> float:
+        """A plausible on-time server latency for the reference answer (tests, oracle)."""
+        return float(challenge["delta_resp"]) / 2
+
     # --- provided ---------------------------------------------------------
     def clamp_difficulty(self, difficulty: Optional[int]) -> int:
         if difficulty is None:

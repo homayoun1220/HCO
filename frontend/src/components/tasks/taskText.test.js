@@ -17,7 +17,8 @@ describe('promptText', () => {
   })
 
   it('has every prompt in both languages', () => {
-    for (const key of ['shape_count', 'mental_rotation', 'odd_one_out', 'brief_exposure']) {
+    for (const key of ['shape_count', 'mental_rotation', 'odd_one_out', 'brief_exposure', 'stroop_ink', 'stroop_word',
+      'visual_search', 'mot', 'sequence_memory', 'reaction']) {
       for (const t of [tEn, tEs]) {
         expect(t(`tasks.prompts.${key}`)).not.toBe(`tasks.prompts.${key}`)
       }

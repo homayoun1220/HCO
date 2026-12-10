@@ -43,6 +43,16 @@ export default function ChoiceTask({ challengeData, onSubmit, disabled }) {
         </p>
       )}
 
+      {challengeData.stimulus?.type === 'word' && (
+        <p
+          className="text-5xl md:text-6xl font-black tracking-wide uppercase py-6"
+          style={{ color: `rgb(${challengeData.stimulus.ink_rgb.join(',')})` }}
+          data-testid="stroop-word"
+        >
+          {t(`tasks.colors.${challengeData.stimulus.word}`)}
+        </p>
+      )}
+
       {images.length > 0 && (
         <div className={`flex gap-3 justify-center w-full ${images.length > 1 ? 'flex-row' : ''}`}>
           {images.map((b64, i) => (
@@ -83,6 +93,8 @@ export default function ChoiceTask({ challengeData, onSubmit, disabled }) {
             >
               {opt.image ? (
                 <img src={`data:image/png;base64,${opt.image}`} alt={`${idx + 1}`} className="w-full h-full object-contain" draggable={false} />
+              ) : opt.color_key ? (
+                t(`tasks.colors.${opt.color_key}`)
               ) : opt.label_key ? (
                 t(`tasks.labels.${opt.label_key}`)
               ) : (

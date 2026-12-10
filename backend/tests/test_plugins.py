@@ -38,7 +38,8 @@ def test_generation_is_deterministic(name):
         assert a.stored == b.stored
         assert a.difficulty == difficulty
         assert a.public["family"] == name
-        assert a.public["delta_resp"] == a.delta_resp == fam.delta_resp(difficulty)
+        # a family may set a per-challenge deadline (reaction), never above its cap
+        assert a.public["delta_resp"] == a.delta_resp <= fam.delta_resp(difficulty)
 
 
 @pytest.mark.parametrize("name", FAMILIES)
@@ -56,7 +57,7 @@ def test_private_key_not_public_and_reference_answer_verifies(name):
             ch = fam.generate(seed, difficulty)
             json.dumps(ch.public)
             assert not set(ch.private) & set(ch.public), set(ch.private) & set(ch.public)
-            assert fam.verify(ch.stored, fam.reference_answer(ch.stored), latency=ch.delta_resp / 2)
+            assert fam.verify(ch.stored, fam.reference_answer(ch.stored), latency=fam.reference_latency(ch.stored))
 
 
 @pytest.mark.parametrize("name", FAMILIES)
