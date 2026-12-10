@@ -1,7 +1,10 @@
 """Biometric challenge generator — phrase repetition."""
 
 import random
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
+
+from challenges.base import ChallengeFamily
+from challenges.registry import register
 
 PHRASES = [
     "blue tree seven", "red cloud five", "green stone three",
@@ -41,14 +44,18 @@ PHRASES = [
 ]
 
 
-def generate_challenge() -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Generate a phrase repetition challenge."""
-    phrase = random.choice(PHRASES)
+def generate_challenge(seed: Optional[int] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Generate a phrase repetition challenge (deterministic for a given seed)."""
+    return _build(random.Random(seed))
+
+
+def _build(rng: random.Random) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    phrase = rng.choice(PHRASES)
     public = {
         "phrase": phrase,
         "delta_resp": 10.0,
     }
-    private = {"phrase": phrase}
+    private: Dict[str, Any] = {}  # the phrase is shown to the participant; nothing secret
     return public, private
 
 
@@ -56,3 +63,23 @@ def verify_response(challenge: Dict[str, Any], response: Dict[str, Any]) -> bool
     audio_b64 = response.get("audio_b64", "")
     # Real WebM recordings are much larger than placeholder filler
     return len(audio_b64) >= 500
+
+
+@register
+class BiometricFamily(ChallengeFamily):
+    name = "biometric"
+    title = "Read aloud"
+    description = "Read a short phrase aloud (microphone)."
+    interaction = "audio"
+    modes = frozenset({"standard"})
+    deadlines = (10.0,)
+    ai_benchmarkable = False
+
+    def build(self, rng, difficulty):
+        return _build(rng)
+
+    def verify(self, challenge, answer, *, latency=None):
+        return verify_response(challenge, answer)
+
+    def reference_answer(self, challenge):
+        return {"audio_b64": "A" * 600}

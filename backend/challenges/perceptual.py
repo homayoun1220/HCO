@@ -3,10 +3,13 @@
 import base64
 import io
 import random
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance
+
+from challenges.base import ChallengeFamily
+from challenges.registry import register
 
 NUM_BASE_IMAGES = 50
 IMAGE_SIZE = 200
@@ -61,7 +64,8 @@ def _apply_transformation(img: Image.Image, rng: random.Random) -> Image.Image:
     result = result.rotate(angle, fillcolor=(20, 20, 30), expand=False)
 
     arr = np.array(result, dtype=np.float32)
-    noise_arr = np.random.normal(0, 30, arr.shape).astype(np.float32)
+    np_rng = np.random.default_rng(rng.getrandbits(64))
+    noise_arr = np_rng.normal(0, 30, arr.shape).astype(np.float32)
     arr = np.clip(arr + noise_arr, 0, 255).astype(np.uint8)
     result = Image.fromarray(arr)
 
@@ -79,9 +83,12 @@ def _to_b64(img: Image.Image) -> str:
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def generate_challenge() -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Generate a perceptual matching challenge."""
-    rng = random.Random()
+def generate_challenge(seed: Optional[int] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Generate a perceptual matching challenge (deterministic for a given seed)."""
+    return _build(random.Random(seed))
+
+
+def _build(rng: random.Random) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     base_idx = rng.randint(0, NUM_BASE_IMAGES - 1)
     original = _BASE_IMAGES[base_idx]
 
@@ -111,3 +118,22 @@ def generate_challenge() -> Tuple[Dict[str, Any], Dict[str, Any]]:
 
 def verify_response(challenge: Dict[str, Any], response: Dict[str, Any]) -> bool:
     return response.get("selected_index") == challenge.get("correct_index")
+
+
+@register
+class PerceptualFamily(ChallengeFamily):
+    name = "perceptual"
+    title = "Shape matching (v1)"
+    description = "Pick the transformed copy of an abstract image."
+    interaction = "choice"
+    modes = frozenset({"standard", "speed_trial"})
+    deadlines = (8.0,)
+
+    def build(self, rng, difficulty):
+        return _build(rng)
+
+    def verify(self, challenge, answer, *, latency=None):
+        return verify_response(challenge, answer)
+
+    def reference_answer(self, challenge):
+        return {"selected_index": challenge["correct_index"]}

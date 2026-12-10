@@ -2,7 +2,10 @@
 
 import math
 import random
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+
+from challenges.base import ChallengeFamily
+from challenges.registry import register
 
 CANVAS_W = 400
 CANVAS_H = 400
@@ -17,9 +20,12 @@ def _random_waypoint(t: float, rng: random.Random) -> Dict[str, float]:
     }
 
 
-def generate_challenge() -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Generate a dot-following attention challenge."""
-    rng = random.Random()
+def generate_challenge(seed: Optional[int] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Generate a dot-following attention challenge (deterministic for a given seed)."""
+    return _build(random.Random(seed))
+
+
+def _build(rng: random.Random) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     speed = rng.uniform(40, 60)
     duration = 10.0
 
@@ -82,3 +88,22 @@ def verify_response(challenge: Dict[str, Any], response: Dict[str, Any]) -> bool
     dx = click.get("x", -999) - stop.get("x", 0)
     dy = click.get("y", -999) - stop.get("y", 0)
     return math.sqrt(dx**2 + dy**2) <= 40
+
+
+@register
+class AttentionFamily(ChallengeFamily):
+    name = "attention"
+    title = "Dot tracking"
+    description = "Follow a moving dot and click where it stopped."
+    interaction = "click"
+    modes = frozenset({"standard"})
+    deadlines = (15.0,)
+
+    def build(self, rng, difficulty):
+        return _build(rng)
+
+    def verify(self, challenge, answer, *, latency=None):
+        return verify_response(challenge, answer)
+
+    def reference_answer(self, challenge):
+        return {"click": dict(challenge["stop_position"])}
