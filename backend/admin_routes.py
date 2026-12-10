@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
+import api_keys
 import challenges
 import db
 import leaderboard
@@ -105,3 +106,28 @@ async def admin_remove_nickname(session_id: str, _: None = Depends(require_admin
     """Moderation: remove a nickname (the session's results are kept)."""
     await db.set_nickname(session_id, None)
     return {"removed": True}
+
+
+class ApiClientCreate(BaseModel):
+    name: str
+
+
+@router.post("/api-clients", status_code=201)
+async def admin_create_api_client(body: ApiClientCreate, _: None = Depends(require_admin)):
+    """Create a /v1 API client. The key is returned once and stored only hashed."""
+    name = body.name.strip()
+    if not 1 <= len(name) <= 100:
+        raise HTTPException(status_code=422, detail="Name must be 1-100 characters")
+    return await api_keys.create_client(name)
+
+
+@router.get("/api-clients")
+async def admin_list_api_clients(_: None = Depends(require_admin)):
+    return {"clients": await api_keys.list_clients()}
+
+
+@router.post("/api-clients/{client_id}/revoke")
+async def admin_revoke_api_client(client_id: str, _: None = Depends(require_admin)):
+    if not await api_keys.revoke_client(client_id):
+        raise HTTPException(status_code=404, detail="Unknown or already revoked client")
+    return {"revoked": client_id}

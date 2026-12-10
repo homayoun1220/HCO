@@ -242,3 +242,43 @@ def verify_with_public_key(envelope: Dict[str, Any], public_key_b64u: str) -> bo
         return True
     except (InvalidSignature, KeyError, TypeError, ValueError, binascii.Error):
         return False
+
+
+# --------------------------------------------------------------------------
+# JWT (EdDSA) for short-lived attestations
+# --------------------------------------------------------------------------
+
+def sign_jwt(claims: Dict[str, Any], typ: str = "JWT") -> str:
+    kr = keyring()
+    header = {"alg": "EdDSA", "typ": typ, "kid": kr.kid}
+    signing_input = b64u(canonical(header)) + "." + b64u(canonical(claims))
+    return signing_input + "." + b64u(kr.signing_key.sign(signing_input.encode("ascii")))
+
+
+def verify_jwt(token: str) -> Dict[str, Any]:
+    """Claims of a JWT signed by this server (signature only; the caller
+    checks exp/nbf/aud). Raises BindingError."""
+    try:
+        h64, c64, s64 = token.split(".")
+        header = json.loads(b64u_decode(h64))
+        claims = json.loads(b64u_decode(c64))
+    except (ValueError, binascii.Error, UnicodeDecodeError, AttributeError):
+        raise BindingError("malformed token") from None
+    if not isinstance(header, dict) or header.get("alg") != "EdDSA" or not isinstance(claims, dict):
+        raise BindingError("unsupported token")
+    key = _public_key(header.get("kid")) if isinstance(header.get("kid"), str) else None
+    if key is None:
+        raise BindingError("unknown signing key")
+    try:
+        key.verify(b64u_decode(s64), (h64 + "." + c64).encode("ascii"))
+    except (InvalidSignature, ValueError, binascii.Error):
+        raise BindingError("invalid signature") from None
+    return claims
+
+
+def jwks() -> Dict[str, Any]:
+    """Public keys as a JSON Web Key Set (RFC 8037, OKP / Ed25519)."""
+    return {"keys": [
+        {"kty": "OKP", "crv": "Ed25519", "alg": "EdDSA", "use": "sig", "kid": k["kid"], "x": k["public_key"]}
+        for k in public_keys()
+    ]}

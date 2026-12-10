@@ -45,6 +45,9 @@ class Rule:
 # campus NAT), so per-IP limits are a few times the per-session ones.
 DEFAULT_RULES: Dict[str, Rule] = {
     "session_start_ip": Rule(30, 600),
+    "v1_ip": Rule(1200, 60),              # every /v1 call, by IP
+    "v1_client": Rule(1200, 60),          # per API key
+    "v1_identity": Rule(30, 60),          # challenges per identity of a client
     "challenge_ip": Rule(600, 60),        # issue + submit, all sessions of an IP
     "challenge_session": Rule(120, 60),   # issue + submit within one session
     "session_complete_session": Rule(10, 60),

@@ -63,6 +63,45 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+V1_SCHEMA = """
+CREATE TABLE IF NOT EXISTS api_clients (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    key_prefix TEXT NOT NULL UNIQUE,
+    key_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    revoked_at TEXT,
+    last_used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS v1_challenges (
+    tag TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    identity TEXT NOT NULL,
+    window_index INTEGER NOT NULL,
+    binding_index INTEGER NOT NULL,
+    family TEXT NOT NULL,
+    difficulty INTEGER NOT NULL,
+    seed TEXT NOT NULL,
+    marker TEXT NOT NULL,
+    t_issue REAL NOT NULL,
+    delta_resp REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'issued',
+    correct INTEGER,
+    accepted INTEGER,
+    reason TEXT,
+    t_recv REAL,
+    latency REAL,
+    challenge_sig TEXT NOT NULL,
+    verdict_sig TEXT,
+    UNIQUE (client_id, identity, window_index, binding_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_v1_identity_window
+    ON v1_challenges (client_id, identity, window_index);
+"""
+
+
 async def _migrate(db: aiosqlite.Connection) -> None:
     """Additive, idempotent schema migrations for columns added after initial release."""
     async with db.execute("PRAGMA table_info(sessions)") as cursor:
@@ -102,6 +141,7 @@ async def _migrate(db: aiosqlite.Connection) -> None:
 async def init_db() -> None:
     async with aiosqlite.connect(DB_PATH) as db:
         await db.executescript(SCHEMA)
+        await db.executescript(V1_SCHEMA)
         await db.commit()
         await _migrate(db)
 
