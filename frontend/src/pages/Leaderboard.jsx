@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchLeaderboard } from '../api'
 import { useT } from '../i18n/LanguageContext'
+import { errorText } from '../rateLimit'
 import { shiftDay, todayUtc } from '../selftest/day'
 
 export default function Leaderboard() {
@@ -9,15 +10,15 @@ export default function Leaderboard() {
   const [params, setParams] = useSearchParams()
   const day = params.get('day') || todayUtc()
   const [data, setData] = useState(null)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState(null)
 
   useEffect(() => {
     setData(null)
-    setError(false)
+    setError(null)
     fetchLeaderboard(day)
       .then(({ data: d }) => setData(d))
-      .catch(() => setError(true))
-  }, [day])
+      .catch((e) => setError(errorText(t, e, 'selftest.error')))
+  }, [day, t])
 
   const go = (delta) => setParams({ day: shiftDay(day, delta) })
   const isToday = day >= todayUtc()
@@ -45,7 +46,7 @@ export default function Leaderboard() {
           </button>
         </div>
 
-        {error && <p className="text-danger">{t('selftest.error')}</p>}
+        {error && <p className="text-danger">{error}</p>}
         {data && data.entries.length === 0 && <p className="text-gray-400 py-8 text-center">{t('leaderboard.empty')}</p>}
         {data && data.entries.length > 0 && (
           <div className="overflow-x-auto rounded-xl border border-[#2a2a38]">

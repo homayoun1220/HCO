@@ -1,11 +1,14 @@
 import axios from 'axios'
+import { installRateLimitInterceptor } from './rateLimit'
 
 const API_BASE = import.meta.env.VITE_API_URL || ''
 
-const api = axios.create({
-  baseURL: API_BASE,
-  headers: { 'Content-Type': 'application/json' },
-})
+const api = installRateLimitInterceptor(
+  axios.create({
+    baseURL: API_BASE,
+    headers: { 'Content-Type': 'application/json' },
+  }),
+)
 
 export const startSession = (prolificPid, studyId, opts = {}) =>
   api.post('/api/session/start', {

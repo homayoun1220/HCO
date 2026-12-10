@@ -9,7 +9,7 @@ from datetime import datetime
 from contextlib import asynccontextmanager
 from typing import Any, Dict, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -22,6 +22,7 @@ from admin_routes import router as admin_router
 import challenges
 from challenges import staircase, storage
 from privacy import redact_response
+from ratelimit import limiter
 
 FAMILIES = ["perceptual", "reasoning", "attention", "biometric"]
 TRIALS_PER_FAMILY = 5
@@ -58,6 +59,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets a frontend on another origin read how long to wait after a 429.
+    expose_headers=["Retry-After"],
 )
 
 app.include_router(admin_router)
@@ -100,19 +103,22 @@ async def health():
 
 
 @app.get("/api/families")
-async def list_families():
+async def list_families(request: Request):
     """Metadata of every registered challenge family."""
+    limiter.check(request, "read_ip")
     return {"families": [f.metadata() for f in challenges.families()]}
 
 
 @app.get("/api/solver-baseline")
-async def get_solver_baseline():
+async def get_solver_baseline(request: Request):
     """Automated-solver baseline computed from analysis/solver_results.csv."""
+    limiter.check(request, "read_ip")
     return solver_baseline.load_baseline()
 
 
 @app.post("/api/session/start")
-async def session_start(body: SessionStartRequest):
+async def session_start(body: SessionStartRequest, request: Request):
+    limiter.check(request, "session_start_ip")
     if body.mode not in db.DATASET_BY_MODE:
         raise HTTPException(status_code=400, detail=f"Unknown mode: {body.mode}")
 
@@ -155,7 +161,8 @@ async def session_start(body: SessionStartRequest):
 
 
 @app.post("/api/challenge/issue")
-async def challenge_issue(body: ChallengeIssueRequest):
+async def challenge_issue(body: ChallengeIssueRequest, request: Request):
+    limiter.check(request, "challenge_ip", "challenge_session", body.session_id)
     session = await db.get_session(body.session_id)
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -235,7 +242,8 @@ async def challenge_issue(body: ChallengeIssueRequest):
 
 
 @app.post("/api/challenge/submit")
-async def challenge_submit(body: ChallengeSubmitRequest):
+async def challenge_submit(body: ChallengeSubmitRequest, request: Request):
+    limiter.check(request, "challenge_ip", "challenge_session", body.session_id)
     trial = await db.get_trial_by_challenge_id(body.challenge_id)
     if trial is None:
         raise HTTPException(status_code=404, detail="Challenge not found")
@@ -285,7 +293,8 @@ async def challenge_submit(body: ChallengeSubmitRequest):
 
 
 @app.post("/api/session/complete")
-async def session_complete(body: SessionCompleteRequest):
+async def session_complete(body: SessionCompleteRequest, request: Request):
+    limiter.check(request, "challenge_ip", "session_complete_session", body.session_id)
     session = await db.get_session(body.session_id)
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -306,10 +315,11 @@ def _elapsed(session: Dict[str, Any]) -> float:
 
 
 @app.get("/api/selftest/results/{session_id}")
-async def selftest_results(session_id: str):
+async def selftest_results(session_id: str, request: Request):
     """Results of a public self-test: per family and overall accuracy, speed,
     tau_h, percentile among other completed self-tests, and the AI baseline.
     Contains no identifiers beyond the (random) session id."""
+    limiter.check(request, "results_ip")
     session = await db.get_session(session_id)
     if session is None or session.get("dataset") != "public":
         raise HTTPException(status_code=404, detail="Self-test not found")
@@ -336,8 +346,9 @@ async def selftest_results(session_id: str):
 
 
 @app.post("/api/selftest/nickname")
-async def selftest_nickname(body: NicknameRequest):
+async def selftest_nickname(body: NicknameRequest, request: Request):
     """Opt in to (or out of) the daily leaderboard after a self-test."""
+    limiter.check(request, "nickname_ip", "nickname_session", body.session_id)
     session = await db.get_session(body.session_id)
     if session is None or session.get("dataset") != "public":
         raise HTTPException(status_code=404, detail="Self-test not found")
@@ -354,8 +365,9 @@ async def selftest_nickname(body: NicknameRequest):
 
 
 @app.get("/api/leaderboard")
-async def get_leaderboard(day: Optional[str] = None):
+async def get_leaderboard(request: Request, day: Optional[str] = None):
     """Daily leaderboard (UTC day) of self-tests whose players chose a nickname."""
+    limiter.check(request, "leaderboard_ip")
     try:
         day = leaderboard.parse_day(day)
     except leaderboard.NicknameError as exc:

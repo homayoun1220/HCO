@@ -32,7 +32,7 @@ docker compose up --build
 | Service | URL |
 |---------|-----|
 | App (frontend) | http://localhost:8080 |
-| API (backend) | http://localhost:8000 |
+| API (backend) | http://localhost:8000 (bound to 127.0.0.1: reachable from this machine only) |
 | Health check | http://localhost:8000/api/health |
 | Admin dashboard | http://localhost:8080/admin (password: `HCO_ADMIN_PASSWORD`) |
 
@@ -117,6 +117,30 @@ CI (`.github/workflows/ci.yml`) runs ruff, pytest, vitest and the Vite build on 
 | `HCO_SOLVER_RESULTS_CSV` | Compute the solver baseline from this CSV at runtime | bundled `backend/solver_baseline.json` |
 | `FRONTEND_URL` | Production frontend URL (CORS) | — |
 | `VITE_API_URL` | Backend URL baked into the frontend build | `` (same origin) |
+| `HCO_RATE_LIMIT_ENABLED` | `0` disables rate limiting | `1` |
+| `HCO_RATE_LIMIT_<RULE>` | Override one limit as `count/seconds` (rules in `backend/ratelimit.py`) | see below |
+| `HCO_TRUSTED_PROXIES` | Peers whose client-IP header is trusted (CIDRs) | loopback + private ranges |
+| `HCO_CLIENT_IP_HEADER` | Header with the client IP from the trusted proxy | `x-real-ip` |
+
+**Rate limits** (HTTP 429 with `Retry-After`). They are token buckets, so short bursts are fine. Each rule is a count per window, keyed by client IP or by session:
+
+| Rule | Key | Default |
+|---|---|---|
+| `SESSION_START_IP` | IP | 30 / 10 min |
+| `CHALLENGE_IP` | IP | 600 / min |
+| `CHALLENGE_SESSION` | session | 120 / min |
+| `SESSION_COMPLETE_SESSION` | session | 10 / min |
+| `RESULTS_IP` | IP | 120 / min |
+| `NICKNAME_IP` | IP | 30 / h |
+| `NICKNAME_SESSION` | session | 10 / h |
+| `LEADERBOARD_IP` | IP | 60 / min |
+| `READ_IP` | IP | 120 / min |
+| `ADMIN_LOGIN_IP` | IP | 10 / 15 min |
+
+- `CHALLENGE_*` covers issue and submit. `READ_IP` covers the families and solver-baseline endpoints.
+- `/api/health` is not limited.
+- Limits are held in memory, per backend process.
+- The client IP comes from the proxy header only when the direct peer is a trusted proxy. `docker-compose.yml` binds the backend's port 8000 to `127.0.0.1`, so clients cannot bypass nginx and spoof the header. After a 429 the frontend shows "Too many requests. Please try again in N seconds", using `Retry-After` (exposed through CORS).
 
 The admin token never expires. Change `HCO_ADMIN_PASSWORD` (or `HCO_ADMIN_TOKEN`) to revoke it.
 

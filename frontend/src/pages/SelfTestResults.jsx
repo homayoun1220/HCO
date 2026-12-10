@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fetchSelfTestResults } from '../api'
 import { useT } from '../i18n/LanguageContext'
+import { errorText } from '../rateLimit'
 import { verdict } from '../selftest/results'
 import { shareCard } from '../selftest/card'
 import NicknameForm from '../components/NicknameForm'
@@ -30,7 +31,7 @@ export default function SelfTestResults() {
         .then(({ data }) => !cancelled && setResults(data))
         .catch((e) => {
           if (e?.response?.status === 409 && attempt < 5) setTimeout(() => load(attempt + 1), 1500)
-          else if (!cancelled) setError(t('selftest.error'))
+          else if (!cancelled) setError(errorText(t, e, 'selftest.error'))
         })
     load()
     return () => {

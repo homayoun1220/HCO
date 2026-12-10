@@ -5,6 +5,7 @@ import Timer from '../components/Timer'
 import ChallengeErrorBoundary from '../components/ChallengeErrorBoundary'
 import { taskFor } from '../components/tasks/registry'
 import { useT } from '../i18n/LanguageContext'
+import { errorText, isRateLimited, retryAfterSeconds } from '../rateLimit'
 
 const FEEDBACK_MS = 450
 
@@ -60,12 +61,17 @@ export default function SelfTest() {
       const { data } = await issueChallenge(sessionRef.current, scheduleRef.current[i], i)
       indexRef.current = i + 1
       submittedRef.current = false
+      setError(null)
       setFeedback(null)
       setChallenge(data)
       setRunning(true)
     } catch (e) {
       if (e?.response?.status === 409) finish()
-      else setError(t('selftest.error'))
+      else if (isRateLimited(e)) {
+        // wait as asked, then continue the run
+        setError(errorText(t, e, 'selftest.error'))
+        setTimeout(() => loadNext(), retryAfterSeconds(e) * 1000)
+      } else setError(t('selftest.error'))
     }
   }, [finish, t])
 
@@ -81,9 +87,9 @@ export default function SelfTest() {
       setLimit(data.time_limit_s)
       setPhase('running')
       loadNext()
-    } catch {
+    } catch (e) {
       setPhase('intro')
-      setError(t('selftest.error'))
+      setError(errorText(t, e, 'selftest.error'))
     }
   }
 
