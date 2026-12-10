@@ -6,7 +6,7 @@ import random
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from PIL import Image, ImageDraw, ImageEnhance
 
 NUM_BASE_IMAGES = 50
 IMAGE_SIZE = 200
@@ -61,7 +61,6 @@ def _apply_transformation(img: Image.Image, rng: random.Random) -> Image.Image:
     result = result.rotate(angle, fillcolor=(20, 20, 30), expand=False)
 
     arr = np.array(result, dtype=np.float32)
-    noise = rng.gauss(0, 30)
     noise_arr = np.random.normal(0, 30, arr.shape).astype(np.float32)
     arr = np.clip(arr + noise_arr, 0, 255).astype(np.uint8)
     result = Image.fromarray(arr)
