@@ -15,12 +15,15 @@ export const startSession = (prolificPid, studyId, opts = {}) =>
     family: opts.family ?? '',
   })
 
-export const issueChallenge = (sessionId, family, trialIndex) =>
+export const issueChallenge = (sessionId, family, trialIndex, opts = {}) =>
   api.post('/api/challenge/issue', {
     session_id: sessionId,
     family,
     trial_index: trialIndex,
+    ...(opts.difficulty != null ? { difficulty: opts.difficulty } : {}),
   })
+
+export const fetchFamilies = () => api.get('/api/families')
 
 export const submitChallenge = (sessionId, challengeId, response) =>
   api.post('/api/challenge/submit', {
