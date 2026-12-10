@@ -115,7 +115,7 @@ def test_attention_verify_missing_click_fails():
 def test_biometric_phrase_comes_from_list():
     public, private = biometric.generate_challenge()
     assert public["phrase"] in biometric.PHRASES
-    assert private["phrase"] == public["phrase"]
+    assert private == {}  # nothing secret: the phrase is shown
 
 
 @pytest.mark.parametrize("length, ok", [(0, False), (499, False), (500, True), (5000, True)])

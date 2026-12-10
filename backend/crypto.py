@@ -31,3 +31,17 @@ def compute_binding_tag(
     """Compute SHA3-256(pk_v || window_id || challenge_index || nonce)."""
     payload = f"{pk_v}|{window_id}|{challenge_index}|{nonce}".encode("utf-8")
     return hashlib.sha3_256(payload).hexdigest()
+
+
+def seed_from_binding_tag(binding_tag: str) -> int:
+    """64-bit challenge seed from the binding tag H(pk_v || window || index || nonce).
+
+    Same identity, window, index and nonce -> same seed -> same challenge, so
+    every challenge can be regenerated from stored values; a different identity,
+    window or index gives an unrelated seed.
+    """
+    return int(binding_tag[:16], 16)
+
+
+def derive_seed(pk_v: str, window_id: str, challenge_index: int, nonce: str) -> int:
+    return seed_from_binding_tag(compute_binding_tag(pk_v, window_id, challenge_index, nonce))

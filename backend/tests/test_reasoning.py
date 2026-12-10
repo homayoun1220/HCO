@@ -5,7 +5,6 @@ rule for each sequence type, so a wrong key in the generator cannot hide here.
 """
 
 import math
-import random
 
 import pytest
 
@@ -36,22 +35,25 @@ def _independent_next(seq_type, seq):
     raise AssertionError(f"unknown sequence type {seq_type}")
 
 
-def _generate(seq_type, monkeypatch):
-    real_choice = random.choice
+def _seeds_for(seq_type, count=300):
+    """Seeds whose challenge has the given sequence type (generation is seeded)."""
+    found = []
+    seed = 0
+    while len(found) < count:
+        if reasoning.generate_challenge(seed)[0]["sequence_type"] == seq_type:
+            found.append(seed)
+        seed += 1
+    return found
 
-    def fake_choice(options):
-        if options == SEQUENCE_TYPES:
-            return seq_type
-        return real_choice(options)
 
-    monkeypatch.setattr(reasoning.random, "choice", fake_choice)
-    return reasoning.generate_challenge()
+def _generate(seq_type, monkeypatch=None):
+    return reasoning.generate_challenge(_seeds_for(seq_type, 1)[0])
 
 
 @pytest.mark.parametrize("seq_type", SEQUENCE_TYPES)
 def test_answer_key_matches_independent_rule(seq_type, monkeypatch):
-    for _ in range(300):
-        public, private = _generate(seq_type, monkeypatch)
+    for seed in _seeds_for(seq_type):
+        public, private = reasoning.generate_challenge(seed)
         assert public["sequence_type"] == seq_type
         expected = _independent_next(seq_type, public["sequence"])
         assert private["correct_answer"] == expected, (public, private)

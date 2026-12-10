@@ -16,7 +16,7 @@ import crypto
 import db
 import solver_baseline
 from admin_routes import router as admin_router
-from challenges import attention, biometric, perceptual, reasoning
+import challenges
 from privacy import redact_response
 
 FAMILIES = ["perceptual", "reasoning", "attention", "biometric"]
@@ -28,14 +28,7 @@ COMPLETION_CODE = os.environ.get("HCO_COMPLETION_CODE", "HCO-STUDY-COMPLETE")
 # and biometric challenges occupy the full delta_resp window per response
 # (hco.tex Section 6.2), so only perceptual/reasoning support saturating a
 # window with many independent challenges.
-SPEED_TRIAL_FAMILIES = ["perceptual", "reasoning"]
-
-GENERATORS = {
-    "perceptual": (perceptual.generate_challenge, perceptual.verify_response),
-    "reasoning": (reasoning.generate_challenge, reasoning.verify_response),
-    "attention": (attention.generate_challenge, attention.verify_response),
-    "biometric": (biometric.generate_challenge, biometric.verify_response),
-}
+SPEED_TRIAL_FAMILIES = challenges.for_mode("speed_trial")
 
 CORS_ORIGINS = [
     "http://localhost:5173",
@@ -94,6 +87,12 @@ async def health():
     return {"status": "ok", "timestamp": time.time()}
 
 
+@app.get("/api/families")
+async def list_families():
+    """Metadata of every registered challenge family."""
+    return {"families": [f.metadata() for f in challenges.families()]}
+
+
 @app.get("/api/solver-baseline")
 async def get_solver_baseline():
     """Automated-solver baseline computed from analysis/solver_results.csv."""
@@ -146,22 +145,23 @@ async def challenge_issue(body: ChallengeIssueRequest):
         if submitted_trials >= TOTAL_TRIALS:
             raise HTTPException(status_code=409, detail="Study already completed")
 
-    if body.family not in GENERATORS:
+    if not challenges.exists(body.family):
         raise HTTPException(status_code=400, detail=f"Unknown family: {body.family}")
-
-    gen_fn, _ = GENERATORS[body.family]
-    public_data, private_data = gen_fn()
+    if body.family not in session.get("block_order", []):
+        raise HTTPException(status_code=400, detail=f"Family not part of this session: {body.family}")
+    family = challenges.get(body.family)
 
     window_id = f"{body.session_id}:{body.family}:{body.trial_index}"
     nonce = crypto.generate_nonce(window_id)
     challenge_id = crypto.compute_binding_tag(
         session["participant_id"], window_id, body.trial_index, nonce
     )
+    # The seed comes from the binding tag: reproducible and identity-bound.
+    seed = crypto.seed_from_binding_tag(challenge_id)
+    challenge = family.generate(seed, family.default_difficulty)
 
     t_issue = time.time()
-    delta_resp = public_data.get("delta_resp", 10.0)
-
-    full_private = {**public_data, **private_data}
+    delta_resp = challenge.delta_resp
 
     await db.issue_challenge(
         participant_id=session["participant_id"],
@@ -171,14 +171,17 @@ async def challenge_issue(body: ChallengeIssueRequest):
         challenge_id=challenge_id,
         t_issue=t_issue,
         delta_resp=delta_resp,
-        challenge_data=full_private,
+        challenge_data=challenge.stored,
         nonce=nonce,
+        difficulty=challenge.difficulty,
+        seed=str(seed),
     )
 
     return {
         "challenge_id": challenge_id,
-        "challenge_data": public_data,
+        "challenge_data": challenge.public,
         "delta_resp": delta_resp,
+        "difficulty": challenge.difficulty,
         "t_issue": t_issue,
     }
 
@@ -200,9 +203,8 @@ async def challenge_submit(body: ChallengeSubmitRequest):
     latency = t_recv - t_issue
     delta_resp = trial["delta_resp"]
 
-    _, verify_fn = GENERATORS[trial["family"]]
-    challenge_data = trial["challenge_data"]
-    correct = verify_fn(challenge_data, body.response)
+    family = challenges.get(trial["family"])
+    correct = bool(family.verify(trial["challenge_data"], body.response, latency=latency))
 
     latency_fail = latency > delta_resp
     correctness_fail = not correct and not latency_fail

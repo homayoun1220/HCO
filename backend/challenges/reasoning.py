@@ -1,32 +1,41 @@
 """Reasoning challenge generator — numeric sequence completion."""
 
 import random
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
+
+from challenges.base import ChallengeFamily
+from challenges.registry import register
+
+SEQUENCE_TYPES = ["arithmetic", "geometric", "fibonacci", "square"]
 
 
-def generate_challenge() -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Generate a numeric sequence challenge."""
-    seq_type = random.choice(["arithmetic", "geometric", "fibonacci", "square"])
+def generate_challenge(seed: Optional[int] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Generate a numeric sequence challenge (deterministic for a given seed)."""
+    return _build(random.Random(seed))
+
+
+def _build(rng: random.Random) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    seq_type = rng.choice(SEQUENCE_TYPES)
 
     if seq_type == "arithmetic":
-        a = random.randint(1, 20)
-        d = random.randint(2, 8)
+        a = rng.randint(1, 20)
+        d = rng.randint(2, 8)
         sequence = [a, a + d, a + 2 * d, a + 3 * d]
         correct_answer = a + 4 * d
     elif seq_type == "geometric":
-        a = random.randint(2, 5)
-        r = random.randint(2, 4)
+        a = rng.randint(2, 5)
+        r = rng.randint(2, 4)
         sequence = [a, a * r, a * r**2, a * r**3]
         correct_answer = a * r**4
     elif seq_type == "fibonacci":
-        a = random.randint(1, 8)
-        b = random.randint(1, 8)
+        a = rng.randint(1, 8)
+        b = rng.randint(1, 8)
         # Each term is the sum of the previous two:
         # a, b, a+b, a+2b -> next = (a+b) + (a+2b) = 2a+3b
         sequence = [a, b, a + b, a + 2 * b]
         correct_answer = 2 * a + 3 * b
     else:  # square
-        start = random.randint(1, 5)
+        start = rng.randint(1, 5)
         sequence = [
             start**2,
             (start + 1) ** 2,
@@ -49,3 +58,22 @@ def verify_response(challenge: Dict[str, Any], response: Dict[str, Any]) -> bool
         return int(response.get("answer", "")) == challenge.get("correct_answer")
     except (ValueError, TypeError):
         return False
+
+
+@register
+class ReasoningFamily(ChallengeFamily):
+    name = "reasoning"
+    title = "Number sequences"
+    description = "Type the next number in a short sequence."
+    interaction = "text"
+    modes = frozenset({"standard", "speed_trial", "self_test"})
+    deadlines = (12.0,)
+
+    def build(self, rng, difficulty):
+        return _build(rng)
+
+    def verify(self, challenge, answer, *, latency=None):
+        return verify_response(challenge, answer)
+
+    def reference_answer(self, challenge):
+        return {"answer": str(challenge["correct_answer"])}

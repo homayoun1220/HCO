@@ -60,6 +60,13 @@ async def _migrate(db: aiosqlite.Connection) -> None:
         columns = {row[1] async for row in cursor}
     if "mode" not in columns:
         await db.execute("ALTER TABLE sessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'standard'")
+    async with db.execute("PRAGMA table_info(trials)") as cursor:
+        trial_columns = {row[1] async for row in cursor}
+    # Plugin families: the seed and difficulty regenerate the exact challenge.
+    if "difficulty" not in trial_columns:
+        await db.execute("ALTER TABLE trials ADD COLUMN difficulty INTEGER")
+    if "seed" not in trial_columns:
+        await db.execute("ALTER TABLE trials ADD COLUMN seed TEXT")
     await db.commit()
 
 
@@ -128,14 +135,17 @@ async def issue_challenge(
     delta_resp: float,
     challenge_data: Dict[str, Any],
     nonce: str,
+    difficulty: Optional[int] = None,
+    seed: Optional[str] = None,
 ) -> None:
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             """
             INSERT INTO trials (
                 participant_id, session_id, family, trial_index, challenge_id,
-                t_issue, delta_resp, challenge_data, nonce, status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', ?)
+                t_issue, delta_resp, challenge_data, nonce, status, created_at,
+                difficulty, seed
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', ?, ?, ?)
             """,
             (
                 participant_id,
@@ -148,6 +158,8 @@ async def issue_challenge(
                 json.dumps(challenge_data),
                 nonce,
                 utc_now(),
+                difficulty,
+                seed,
             ),
         )
         await db.commit()
@@ -234,7 +246,7 @@ async def export_trials_csv(clean_only: bool = False) -> str:
             SELECT t.id, t.participant_id, t.session_id, t.family, t.trial_index,
                    t.challenge_id, t.t_issue, t.t_recv, t.latency, t.correct, t.passed,
                    t.latency_fail, t.correctness_fail, t.delta_resp, t.response_raw,
-                   t.status, t.created_at, s.mode
+                   t.status, t.created_at, s.mode, t.difficulty, t.seed
             FROM trials t
             JOIN sessions s ON s.id = t.session_id
         """
@@ -257,7 +269,7 @@ async def export_trials_csv(clean_only: bool = False) -> str:
             rows = await cursor.fetchall()
 
     if not rows:
-        return "id,participant_id,session_id,family,trial_index,challenge_id,t_issue,t_recv,latency,correct,passed,latency_fail,correctness_fail,delta_resp,response_raw,status,created_at,mode\n"
+        return "id,participant_id,session_id,family,trial_index,challenge_id,t_issue,t_recv,latency,correct,passed,latency_fail,correctness_fail,delta_resp,response_raw,status,created_at,mode,difficulty,seed\n"
 
     headers = rows[0].keys()
     lines = [",".join(headers)]
