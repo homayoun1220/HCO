@@ -32,7 +32,7 @@ docker compose up --build
 | Service | URL |
 |---------|-----|
 | App (frontend) | http://localhost:8080 |
-| API (backend) | http://localhost:8000 |
+| API (backend) | http://localhost:8000 (bound to 127.0.0.1: reachable from this machine only) |
 | Health check | http://localhost:8000/api/health |
 | Admin dashboard | http://localhost:8080/admin (password: `HCO_ADMIN_PASSWORD`) |
 
@@ -140,7 +140,7 @@ CI (`.github/workflows/ci.yml`) runs ruff, pytest, vitest and the Vite build on 
 - `CHALLENGE_*` covers issue and submit. `READ_IP` covers the families and solver-baseline endpoints.
 - `/api/health` is not limited.
 - Limits are held in memory, per backend process.
-- The client IP comes from the proxy header only when the direct peer is a trusted proxy. Since `docker-compose.yml` also publishes port 8000, consider binding it to `127.0.0.1` in production so clients cannot bypass nginx.
+- The client IP comes from the proxy header only when the direct peer is a trusted proxy. `docker-compose.yml` binds the backend's port 8000 to `127.0.0.1`, so clients cannot bypass nginx and spoof the header. After a 429 the frontend shows "Too many requests. Please try again in N seconds", using `Retry-After` (exposed through CORS).
 
 The admin token never expires. Change `HCO_ADMIN_PASSWORD` (or `HCO_ADMIN_TOKEN`) to revoke it.
 

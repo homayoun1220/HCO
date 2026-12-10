@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { setSelfTestNickname } from '../api'
 import { useT } from '../i18n/LanguageContext'
+import { errorText, isRateLimited } from '../rateLimit'
 
 // Opt-in leaderboard nickname for a finished self-test. Nothing is sent
 // unless the player submits the form.
@@ -19,7 +20,11 @@ export default function NicknameForm({ sessionId, initial = null }) {
       setSaved(data.nickname)
       if (!data.nickname) setValue('')
     } catch (e) {
-      setError(t('leaderboard.join.error', { msg: e?.response?.data?.detail ?? '' }))
+      setError(
+        isRateLimited(e)
+          ? errorText(t, e, 'selftest.error')
+          : t('leaderboard.join.error', { msg: e?.response?.data?.detail ?? '' }),
+      )
     } finally {
       setBusy(false)
     }

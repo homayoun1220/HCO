@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { installRateLimitInterceptor } from './rateLimit'
 
 const API_BASE = import.meta.env.VITE_API_URL || ''
 const TOKEN_KEY = 'hco_admin_token'
@@ -15,19 +16,21 @@ export function clearAdminToken() {
   sessionStorage.removeItem(TOKEN_KEY)
 }
 
+const loginClient = installRateLimitInterceptor(axios.create())
+
 function adminClient() {
   const token = getAdminToken()
-  return axios.create({
+  return installRateLimitInterceptor(axios.create({
     baseURL: API_BASE,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-  })
+  }))
 }
 
 export async function adminLogin(password) {
-  const { data } = await axios.post(`${API_BASE}/api/admin/login`, { password })
+  const { data } = await loginClient.post(`${API_BASE}/api/admin/login`, { password })
   setAdminToken(data.token)
   return data
 }

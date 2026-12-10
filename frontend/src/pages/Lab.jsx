@@ -4,6 +4,7 @@ import Timer from '../components/Timer'
 import ChallengeErrorBoundary from '../components/ChallengeErrorBoundary'
 import { taskFor } from '../components/tasks/registry'
 import { useT } from '../i18n/LanguageContext'
+import { errorText } from '../rateLimit'
 
 // Developer playground: play any self-test family at a chosen difficulty.
 // Uses a 'lab' session, which the backend keeps out of study exports/stats.
@@ -27,7 +28,7 @@ export default function Lab() {
         setFamilies(labFamilies)
         if (labFamilies.length) setFamily(labFamilies[0].name)
       })
-      .catch(() => setError(t('lab.error')))
+      .catch((e) => setError(errorText(t, e, 'lab.error')))
   }, [t])
 
   const meta = families.find((f) => f.name === family)
@@ -45,8 +46,8 @@ export default function Lab() {
       submittedRef.current = false
       setChallenge(data)
       setRunning(true)
-    } catch {
-      setError(t('lab.error'))
+    } catch (e) {
+      setError(errorText(t, e, 'lab.error'))
     }
   }, [family, difficulty, t])
 
@@ -58,8 +59,8 @@ export default function Lab() {
       try {
         const { data } = await submitChallenge(sessionRef.current, challenge.challenge_id, response)
         setResult(data)
-      } catch {
-        setError(t('lab.error'))
+      } catch (e) {
+        setError(errorText(t, e, 'lab.error'))
       }
     },
     [challenge, t],

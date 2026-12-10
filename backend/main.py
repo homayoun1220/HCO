@@ -59,6 +59,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets a frontend on another origin read how long to wait after a 429.
+    expose_headers=["Retry-After"],
 )
 
 app.include_router(admin_router)

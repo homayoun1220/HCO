@@ -13,6 +13,7 @@ import Lab from './pages/Lab'
 import SelfTest from './pages/SelfTest'
 import SelfTestResults from './pages/SelfTestResults'
 import Leaderboard from './pages/Leaderboard'
+import RateLimitBanner from './components/RateLimitBanner'
 import { loadSession } from './sessionStorage'
 
 export default function App() {
@@ -35,6 +36,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-background text-white font-sans">
+      <RateLimitBanner />
       <Routes>
         <Route path="/" element={<Language />} />
         <Route path="/welcome" element={<Welcome setProlificPid={setProlificPid} setStudyId={setStudyId} />} />

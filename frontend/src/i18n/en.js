@@ -177,4 +177,7 @@ export default {
   lab,
   selftest,
   leaderboard,
+  rateLimit: {
+    message: 'Too many requests. Please try again in {{s}} seconds.',
+  },
 }

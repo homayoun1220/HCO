@@ -185,3 +185,24 @@ def test_defaults_do_not_affect_a_full_study_session(client, db_path):
         assert body.status_code == 200
         client.post("/api/challenge/submit",
                     json={"session_id": lab, "challenge_id": body.json()["challenge_id"], "response": {"choice": 0}})
+
+
+def test_compose_binds_backend_port_to_localhost_only():
+    """Direct clients must not reach the backend: through Docker's proxy they
+    could appear as a trusted gateway address and spoof X-Real-IP."""
+    import re
+    from pathlib import Path
+
+    compose = (Path(__file__).resolve().parents[2] / "docker-compose.yml").read_text()
+    mappings = re.findall(r'^\s*-\s*"([^"]*:8000)"\s*$', compose, re.M)
+    assert mappings == ["127.0.0.1:8000:8000"]
+
+
+def test_429_exposes_retry_after_to_cross_origin_frontends(client, tight):
+    tight("read_ip", 1)
+    origin = {"Origin": "https://frontend.example"}
+    client.get("/api/families", headers=origin)
+    r = client.get("/api/families", headers=origin)
+    assert r.status_code == 429
+    assert "retry-after" in r.headers.get("access-control-expose-headers", "").lower()
+    assert int(r.headers["retry-after"]) >= 1

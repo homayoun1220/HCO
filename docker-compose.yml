@@ -33,7 +33,11 @@ services:
     volumes:
       - hco-db-data:/data
     ports:
-      - "8000:8000"
+      # Host-only: the public entry point is nginx (frontend, port 8080), which
+      # forwards the client IP. Publishing 8000 on all interfaces would let
+      # direct clients appear as the Docker gateway (a trusted proxy) and
+      # spoof X-Real-IP past the per-IP rate limits.
+      - "127.0.0.1:8000:8000"
     depends_on:
       hco-db:
         condition: service_healthy
