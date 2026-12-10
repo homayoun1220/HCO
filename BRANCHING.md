@@ -2,6 +2,13 @@
 
 This repository uses a lightweight Git Flow model.
 
+> **Status (December 2026).** This is the intended workflow, not a record of
+> what happened. The `develop` branch has **not** been created. Feature branches
+> (`feature/admin-panel`, `feature/admin-analytics`, `feature/speed-trial-mode`)
+> were merged straight into `main`, and `feature/polygon-integration` has no
+> commits of its own. Until `develop` exists, branch from `main` and merge back
+> into `main`.
+
 ## Branches
 
 | Branch | Purpose | Deploy target |
@@ -15,8 +22,11 @@ This repository uses a lightweight Git Flow model.
 
 | Tag | Commit role |
 |-----|-------------|
-| `v1.0.0-study` | Frozen study platform before participation API work. |
-| `v1.0.1` | **Live production** — pilot study on hco-study.com (session fix, flags, pilot-ready). |
+| `v1.0.0-study` | Frozen study platform before participation API work (commit `7246729`). This is the only tag in the repository. |
+
+A `v1.0.1` tag for the live pilot was planned but never created. Before tagging
+a production deploy, check which commit the VPS actually runs (`git -C ~/HCO
+rev-parse HEAD` on the server) and tag that commit.
 
 ## Workflow
 
