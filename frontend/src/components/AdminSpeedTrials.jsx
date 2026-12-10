@@ -49,7 +49,8 @@ export default function AdminSpeedTrials({ data }) {
     <div className="space-y-8">
       <div className="rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm text-gray-300">
         Measured human throughput (τh) saturating a 60s window with back-to-back challenges, versus the
-        automated-solver baseline from the paper's Table 2 evaluation under the same Δresp deadlines.
+        fastest automated solver in analysis/solver_results.csv under the same Δresp deadlines
+        (τh = ⌊Δresp / mean latency of passed trials⌋, the same formula for both).
         {' '}
         <span className="text-accent font-medium">{roundsTotal} round(s) completed</span>
       </div>
@@ -79,7 +80,7 @@ export default function AdminSpeedTrials({ data }) {
                 <th className="pb-3 pr-4">Accuracy</th>
                 <th className="pb-3 pr-4">Mean latency</th>
                 <th className="pb-3 pr-4">Measured τh</th>
-                <th className="pb-3">Paper's auto τh</th>
+                <th className="pb-3">Best solver τh</th>
               </tr>
             </thead>
             <tbody>
@@ -92,7 +93,11 @@ export default function AdminSpeedTrials({ data }) {
                   <td className="py-3 pr-4">{row.mean_latency}s</td>
                   <td className="py-3 pr-4 text-accent font-semibold">{row.measured_tau_h}</td>
                   <td className="py-3 text-gray-400">
-                    {row.paper_baseline ? row.paper_baseline.auto_tau_h : '—'}
+                    {row.solver_baseline
+                      ? `${row.solver_baseline.auto_tau_h} (${row.solver_baseline.solver}, ${Math.round(
+                          row.solver_baseline.success_rate * 100,
+                        )}% pass)`
+                      : '—'}
                   </td>
                 </tr>
               ))}

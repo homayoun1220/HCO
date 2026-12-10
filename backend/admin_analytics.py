@@ -4,19 +4,11 @@ import time
 from typing import Any, Dict, List, Optional
 
 import db
+import solver_baseline
 
 FAMILIES = ["perceptual", "reasoning", "attention", "biometric"]
 LATENCY_BUCKETS = [(0, 2), (2, 4), (4, 6), (6, 8), (8, 10), (10, 999)]
 TOTAL_TRIALS = 20
-
-# Automated-solver baseline from hco.tex Table 2 (tab:evaluation-results), under
-# the same delta_resp deadlines Speed Trial uses. Mean automated response time
-# exceeds delta_resp for both families, so their effective measured tau_h is 0 —
-# the real, citable point of comparison for a human's measured throughput.
-PAPER_BASELINE = {
-    "perceptual": {"auto_success_rate": 0.12, "auto_mean_latency": 18.4, "delta_resp": 8.0},
-    "reasoning": {"auto_success_rate": 0.18, "auto_mean_latency": 22.1, "delta_resp": 12.0},
-}
 
 
 def _percentile(values: List[float], p: float) -> float:
@@ -230,14 +222,19 @@ async def build_analytics_report() -> Dict[str, Any]:
 
 async def build_speed_trial_report() -> Dict[str, Any]:
     families = await db.get_speed_trial_stats()
+    baseline = solver_baseline.load_baseline()
     for fam in families:
-        baseline = PAPER_BASELINE.get(fam["family"])
-        if baseline:
-            auto_tau_h = int(baseline["delta_resp"] // baseline["auto_mean_latency"])
-            fam["paper_baseline"] = {**baseline, "auto_tau_h": auto_tau_h}
+        fam_baseline = baseline["families"].get(fam["family"])
+        if fam_baseline:
+            fam["solver_baseline"] = {
+                **fam_baseline["strongest"],
+                "delta_resp": fam_baseline["delta_resp"],
+            }
 
     return {
         "generated_at": time.time(),
         "rounds_total": sum(f["rounds"] for f in families),
         "families": families,
+        "solver_baseline_source": baseline["source"],
+        "solver_baseline_trials": baseline["trials"],
     }

@@ -164,7 +164,7 @@ export default {
     meanLatency: 'Tiempo medio de respuesta',
     measuredThroughput: 'Tu τh medido',
     comparison:
-      'En la evaluación del artículo, los solucionadores automatizados promediaron {{autoLatency}}s por respuesta bajo este límite de {{deltaResp}}s — {{autoTauH}} respuestas válidas por ventana. Tú mediste {{tauH}}.',
+      'En la prueba de solucionadores, el solucionador automatizado más rápido ({{solver}}) promedió {{autoLatency}}s por respuesta correcta bajo este límite de {{deltaResp}}s — {{autoTauH}} respuestas válidas por ventana. Tú mediste {{tauH}}.',
     runAgain: 'Otra ronda',
     backToGuide: 'Volver a la guía',
   },

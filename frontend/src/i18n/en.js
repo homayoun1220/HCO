@@ -164,7 +164,7 @@ export default {
     meanLatency: 'Mean response time',
     measuredThroughput: 'Your measured τh',
     comparison:
-      "In the paper's evaluation, automated solvers averaged {{autoLatency}}s per response under this {{deltaResp}}s deadline — {{autoTauH}} valid responses per window. You measured {{tauH}}.",
+      "In the solver benchmark, the fastest automated solver ({{solver}}) averaged {{autoLatency}}s per correct response under this {{deltaResp}}s deadline — {{autoTauH}} valid responses per window. You measured {{tauH}}.",
     runAgain: 'Run again',
     backToGuide: 'Back to guide',
   },
