@@ -1,7 +1,7 @@
 """Rule-based insights and chart data for clean study sessions."""
 
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import db
 

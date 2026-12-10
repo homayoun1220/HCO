@@ -1,6 +1,6 @@
 """Statistical analysis utilities for HCO human study data."""
 
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Union
 
 import numpy as np
 import pandas as pd
