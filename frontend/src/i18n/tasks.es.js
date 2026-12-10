@@ -27,6 +27,16 @@ export default {
   mot: { cue: 'Recuerda los {{n}} puntos resaltados…', track: 'Síguelos…' },
   sequence: { watch: 'Observa la secuencia…' },
   reaction: { wait: 'Espera…' },
+  a11y: {
+    boardHint: 'Teclado: las flechas mueven el cursor (Mayús para pasos pequeños); Intro o Espacio tocan.',
+    board: 'Tablero de la tarea',
+    option: 'Opción {{n}} de {{total}}',
+    choiceHint: 'Teclado: pulsa del 1 al {{n}}, o ve con Tab a una opción y pulsa Intro.',
+    cell: 'Fila {{r}}, columna {{c}}',
+    reactionHint: 'Teclado: pulsa Espacio o Intro cuando aparezca el círculo de salida; no hagas nada con el cuadrado de parada.',
+    go: 'Adelante',
+    stop: 'Para',
+  },
   families: {
     stroop: 'Conflicto de color',
     visual_search: 'Encuentra la T',

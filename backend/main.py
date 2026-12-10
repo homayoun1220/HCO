@@ -78,6 +78,9 @@ class SessionStartRequest(BaseModel):
     study_id: str = ""
     mode: str = "standard"
     family: str = ""
+    # Self-test only: {reduced_motion, color_safe, screen_reader, keyboard}.
+    # Families that do not meet these needs are left out of the schedule.
+    accessibility: Optional[Dict[str, bool]] = None
 
 
 class ChallengeIssueRequest(BaseModel):
@@ -141,7 +144,8 @@ async def session_start(body: SessionStartRequest, request: Request):
     elif body.mode == "self_test":
         # Public "Test yourself": no Prolific fields are kept.
         body.prolific_pid = body.study_id = ""
-        block_order = selftest.make_schedule(random.Random(secrets.randbits(64)))
+        excluded = selftest.excluded_families(body.accessibility)
+        block_order = selftest.make_schedule(random.Random(secrets.randbits(64)), exclude=excluded)
     elif body.mode == "lab":
         # Playground for trying every self-test family at any difficulty.
         # Lab trials are excluded from study exports and statistics.
@@ -166,6 +170,7 @@ async def session_start(body: SessionStartRequest, request: Request):
     }
     if body.mode == "self_test":
         result["time_limit_s"] = selftest.DURATION_S
+        result["excluded_families"] = excluded
     return result
 
 

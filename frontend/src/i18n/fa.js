@@ -47,6 +47,7 @@ export default {
     progress: '{{passed}} از {{quota}} معما حل شد',
     badSite: 'این ابزارک برای این وب‌سایت تنظیم نشده است.',
     error: 'مشکلی پیش آمد. لطفاً دوباره تلاش کنید.',
+    textPuzzle: 'به جای آن یک معمای متنی',
     poweredBy: 'Human Challenge Oracle',
   },
   publicLang: {

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../../i18n/LanguageContext'
+import { useA11y } from '../../A11yContext'
 import { promptText } from './taskText'
 import { useTaps } from './useTaps'
+import { isActivateKey } from './keyboardCursor'
 
 // Sequence memory: cells flash in order, then the player taps them back.
 export default function SequenceTask({ challengeData, onSubmit, disabled }) {
   const t = useT()
   const gridRef = useRef(null)
-  const { record, taps } = useTaps(challengeData)
+  const { record, recordAt, taps } = useTaps(challengeData)
   const { sequence, grid, flash_ms: flashMs, gap_ms: gapMs } = challengeData
   const [lit, setLit] = useState(null)
   const [playing, setPlaying] = useState(true)
@@ -31,7 +33,20 @@ export default function SequenceTask({ challengeData, onSubmit, disabled }) {
     if (disabled || playing || sentRef.current) return
     const tap = record(e, gridRef.current)
     const size = challengeData.canvas.w / grid
-    const cell = Math.floor(tap.y / size) * grid + Math.floor(tap.x / size)
+    afterTap(Math.floor(tap.y / size) * grid + Math.floor(tap.x / size))
+  }
+
+  // Keyboard: each cell is a button; Enter/Space taps its centre.
+  const onCellKey = (e, i) => {
+    if (!isActivateKey(e.key)) return
+    e.preventDefault()
+    if (disabled || playing || sentRef.current) return
+    const size = challengeData.canvas.w / grid
+    recordAt(((i % grid) + 0.5) * size, (Math.floor(i / grid) + 0.5) * size)
+    afterTap(i)
+  }
+
+  const afterTap = (cell) => {
     setLit(cell)
     setTimeout(() => setLit((c) => (c === cell ? null : c)), 150)
     const n = count + 1
@@ -56,6 +71,11 @@ export default function SequenceTask({ challengeData, onSubmit, disabled }) {
         {Array.from({ length: grid * grid }, (_, i) => (
           <div
             key={i}
+            role="button"
+            tabIndex={playing ? -1 : 0}
+            aria-disabled={playing || disabled}
+            aria-label={t('tasks.a11y.cell', { r: Math.floor(i / grid) + 1, c: (i % grid) + 1 })}
+            onKeyDown={(e) => onCellKey(e, i)}
             className={`rounded-lg transition-colors duration-75 ${lit === i ? 'bg-accent' : 'bg-[#2a2a38]'}`}
           />
         ))}

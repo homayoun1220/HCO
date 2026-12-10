@@ -31,6 +31,7 @@ STROOP_LEVELS = {
 @register
 class StroopFamily(ChoiceFamily):
     name = "stroop"
+    accessibility = {'keyboard': True, 'screen_reader': False, 'color_independent': False, 'motion_free': True, 'note': 'Cannot be made accessible to colour-blind people: naming the ink colour is the task.'}
     title = "Colour conflict (Stroop)"
     description = "A colour word printed in another colour: name the ink (or the word, when asked)."
     deadlines = (3.5, 3.0, 2.8, 2.4, 2.0)
@@ -90,6 +91,7 @@ def _letter(draw, kind, cx, cy, rot, colour):
 @register
 class VisualSearchFamily(ChallengeFamily):
     name = "visual_search"
+    accessibility = {'keyboard': True, 'screen_reader': False, 'color_independent': True, 'motion_free': True, 'note': 'Visual search: keyboard users move a cursor with the arrow keys; not possible without sight.'}
     title = "Find the T"
     description = "Tap the single T among rotated Ls."
     interaction = "tap"

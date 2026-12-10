@@ -14,7 +14,7 @@ CONTROLLED = ["reasoning", "stroop", "odd_one_out", "mental_rotation", "shape_co
 
 @pytest.fixture(autouse=True)
 def fixed_schedule(monkeypatch):
-    monkeypatch.setattr(selftest, "make_schedule", lambda rng: (CONTROLLED * 30)[: selftest.SCHEDULE_LENGTH])
+    monkeypatch.setattr(selftest, "make_schedule", lambda rng, exclude=(): (CONTROLLED * 30)[: selftest.SCHEDULE_LENGTH])
     # Test clients answer in microseconds; the plausibility screen has its own tests below.
     monkeypatch.setattr(selftest, "MIN_HUMAN_LATENCY_S", 0.0)
 

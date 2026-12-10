@@ -63,6 +63,7 @@ def verify_response(challenge: Dict[str, Any], response: Dict[str, Any]) -> bool
 @register
 class ReasoningFamily(ChallengeFamily):
     name = "reasoning"
+    accessibility = {'keyboard': True, 'screen_reader': True, 'color_independent': True, 'motion_free': True, 'note': 'Text task: numbers can be read aloud by a screen reader and typed.'}
     title = "Number sequences"
     description = "Type the next number in a short sequence."
     interaction = "text"

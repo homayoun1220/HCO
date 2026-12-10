@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ChallengeErrorBoundary from '../components/ChallengeErrorBoundary'
 import { taskFor } from '../components/tasks/registry'
 import { StaticLanguageProvider, useT } from '../i18n/LanguageContext'
+import { A11yProvider } from '../A11yContext'
 import { widgetAnswer, widgetChallenge, widgetConfig } from '../api'
 import { errorText } from '../rateLimit'
 import {
@@ -20,7 +21,10 @@ export default function Embed() {
   const params = useMemo(() => parseEmbedParams(window.location.search), [])
   return (
     <StaticLanguageProvider lang={params.lang}>
-      <EmbedWidget params={params} />
+      {/* Follows the device's reduced-motion setting; never stored. */}
+      <A11yProvider persist={false}>
+        <EmbedWidget params={params} />
+      </A11yProvider>
     </StaticLanguageProvider>
   )
 }
@@ -46,7 +50,11 @@ function EmbedWidget({ params }) {
   const [result, setResult] = useState(null)
   const [message, setMessage] = useState('')
   const rootRef = useRef(null)
+  const taskRef = useRef(null)
+  const [families, setFamilies] = useState([])
+  const [textOnly, setTextOnly] = useState(false)
   const session = useMemo(widgetSession, [])
+  const textAvailable = families.includes('reasoning') && (!params.family || params.family === 'reasoning')
 
   const framedByClaimedOrigin = useMemo(
     () => parentMatches(params.origin, actualParentOrigin(window.location, document.referrer)),
@@ -69,7 +77,10 @@ function EmbedWidget({ params }) {
       return
     }
     widgetConfig(params.siteKey, params.origin)
-      .then(() => post('ready'))
+      .then(({ data }) => {
+        setFamilies(data.families ?? [])
+        post('ready')
+      })
       .catch(() => setPhase('badsite'))
   }, [ok, params.siteKey, params.origin, post])
 
@@ -81,11 +92,13 @@ function EmbedWidget({ params }) {
     return () => ro.disconnect()
   }, [post])
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (forceText) => {
+    const text = forceText === true || textOnly
+    if (forceText === true) setTextOnly(true)
     setPhase('loading')
     setMessage('')
     try {
-      const { data } = await widgetChallenge(params.siteKey, params.origin, params.identity, session, params.family)
+      const { data } = await widgetChallenge(params.siteKey, params.origin, params.identity, session, text ? 'reasoning' : params.family)
       setChallenge(data)
       setPhase('solving')
     } catch (e) {
@@ -96,7 +109,7 @@ function EmbedWidget({ params }) {
       setPhase('blocked')
       post('error', { reason: detail || 'error' })
     }
-  }, [params, session, t, post])
+  }, [params, session, t, post, textOnly])
 
   const submit = useCallback(
     async (response) => {
@@ -131,11 +144,24 @@ function EmbedWidget({ params }) {
   // Ask for the next puzzle automatically after a correct answer short of the quota.
   useEffect(() => {
     if (phase === 'result' && result?.accepted && !result?.attestation) {
-      const id = setTimeout(start, 900)
+      const id = setTimeout(() => start(), 900)
       return () => clearTimeout(id)
     }
     return undefined
   }, [phase, result, start])
+
+  // Keyboard users: focus the new task's first control.
+  useEffect(() => {
+    if (phase !== 'solving' || !taskRef.current) return
+    taskRef.current.querySelector('[role=application], input, button, [role=button]')?.focus({ preventScroll: true })
+  }, [phase, challenge?.challenge_id])
+
+  const textButton = textAvailable && !textOnly && (
+    <button type="button" onClick={() => start(true)} className="mt-2 text-sm text-gray-300 underline underline-offset-2"
+      data-testid="widget-text-puzzle">
+      {t('widget.textPuzzle')}
+    </button>
+  )
 
   const entry = challenge ? taskFor(challenge.family, challenge.interaction) : null
   const Task = entry?.component
@@ -154,12 +180,13 @@ function EmbedWidget({ params }) {
           <p className="text-sm text-gray-300 mb-3">{t('widget.intro')}</p>
           <button
             type="button"
-            onClick={start}
+            onClick={() => start()}
             className="w-full py-3 rounded-xl bg-accent text-background font-semibold"
             data-testid="widget-start"
           >
             {t('widget.start')}
           </button>
+          {textButton}
         </div>
       )}
 
@@ -170,7 +197,7 @@ function EmbedWidget({ params }) {
           <Countdown key={challenge.challenge_id} seconds={challenge.delta_resp} running={phase === 'solving'}
             onExpire={() => submit(entry.timeoutAnswer)} label={t('widget.solve')} unit={t('timer.sec')} />
           <ChallengeErrorBoundary resetKey={challenge.challenge_id}>
-            <div dir="ltr">
+            <div dir="ltr" ref={taskRef}>
               <Task challengeData={challenge.challenge} onSubmit={submit} disabled={phase !== 'solving'} />
             </div>
           </ChallengeErrorBoundary>
@@ -188,10 +215,11 @@ function EmbedWidget({ params }) {
               })}
           </p>
           {!result?.accepted && (
-            <button type="button" onClick={start} className="w-full py-2 rounded-xl border border-accent text-accent">
+            <button type="button" onClick={() => start()} className="w-full py-2 rounded-xl border border-accent text-accent">
               {t('widget.tryAgain')}
             </button>
           )}
+          {!result?.accepted && textButton}
         </div>
       )}
 

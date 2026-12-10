@@ -28,6 +28,16 @@ export function useTaps(challengeData) {
     [challengeData, elapsed],
   )
 
-  return { record, taps: () => tapsRef.current, elapsed }
+  // A tap at canvas coordinates, for keyboard input (same answer format).
+  const recordAt = useCallback(
+    (x, y) => {
+      const tap = { t: Math.round(elapsed()), x, y }
+      tapsRef.current = [...tapsRef.current, tap]
+      return tap
+    },
+    [elapsed],
+  )
+
+  return { record, recordAt, taps: () => tapsRef.current, elapsed }
 }
 

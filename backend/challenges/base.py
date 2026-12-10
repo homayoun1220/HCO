@@ -59,6 +59,20 @@ class ChallengeFamily:
     # Whether an API-only model can attempt it (see analysis/ai_benchmark.py)
     ai_benchmarkable: bool = True
     version: int = 1
+    # What the family needs from the person (docs/ACCESSIBILITY.md):
+    #   keyboard          can be answered without a pointer
+    #   screen_reader     can be answered without sight (the task is not visual)
+    #   color_independent no colour vision needed (with the colour-safe palette)
+    #   motion_free       nothing moves (OK with reduced motion)
+    #   note              why a requirement cannot be lifted
+    # The defaults describe a static visual task.
+    accessibility: Dict[str, Any] = {
+        "keyboard": True,
+        "screen_reader": False,
+        "color_independent": True,
+        "motion_free": True,
+        "note": "Visual task: the answer depends on seeing the image.",
+    }
 
     # --- to implement -----------------------------------------------------
     def build(self, rng: random.Random, difficulty: int) -> PublicPrivate:
@@ -105,4 +119,5 @@ class ChallengeFamily:
             "modes": sorted(self.modes),
             "ai_benchmarkable": self.ai_benchmarkable,
             "version": self.version,
+            "accessibility": dict(self.accessibility),
         }

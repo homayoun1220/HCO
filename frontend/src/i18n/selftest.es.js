@@ -27,6 +27,18 @@ export default {
   finishing: '¡Tiempo! Terminando tu última tarea…',
   loadingResults: 'Calculando tus resultados…',
   error: 'Algo salió mal. Inténtalo de nuevo.',
+  a11y: {
+    title: 'Accesibilidad',
+    motion: 'Reducir el movimiento',
+    motionHint: 'Quita la tarea de puntos en movimiento y desactiva las animaciones. Sigue el ajuste de tu dispositivo salvo que lo cambies aquí.',
+    palette: 'Colores aptos para daltonismo',
+    paletteHint: 'Azul y naranja en lugar de verde y rojo; quita la tarea de nombrar colores.',
+    screenReader: 'Uso un lector de pantalla',
+    screenReaderHint: 'Solo tareas de secuencias numéricas: las demás requieren la vista.',
+    keyboard: 'Todas las tareas funcionan con el teclado: números para elegir, flechas e Intro en los tableros.',
+    excluded: 'Excluidas por tus ajustes: {{list}}',
+    notAccessible: 'Tareas que no pueden hacerse accesibles: conflicto de color (requiere visión del color), seguir los puntos (requiere movimiento) y todas las tareas visuales sin la vista.',
+  },
   results: {
     notRanked: 'Muchas de tus respuestas llegaron más rápido de lo que una persona puede ver y responder (menos de 0,25 s), así que este resultado no se incluye en clasificaciones ni percentiles.',
     title: 'Tus resultados',

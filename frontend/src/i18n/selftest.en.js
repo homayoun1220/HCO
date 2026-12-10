@@ -27,6 +27,18 @@ export default {
   finishing: 'Time! Finishing your last task…',
   loadingResults: 'Calculating your results…',
   error: 'Something went wrong. Please try again.',
+  a11y: {
+    title: 'Accessibility',
+    motion: 'Reduce motion',
+    motionHint: 'Leaves out the moving-dots task and turns off animations. Follows your device setting unless you change it here.',
+    palette: 'Colour-blind-safe colours',
+    paletteHint: 'Blue and orange instead of green and red; leaves out the colour-naming task.',
+    screenReader: 'I use a screen reader',
+    screenReaderHint: 'Only number-sequence tasks: the other tasks need sight.',
+    keyboard: 'Every task works with the keyboard: number keys for choices, arrow keys and Enter on boards.',
+    excluded: 'Left out for your settings: {{list}}',
+    notAccessible: 'Tasks that cannot be made accessible: colour conflict (needs colour vision), track the dots (needs motion), and every visual task without sight.',
+  },
   results: {
     notRanked: 'Many of your answers came faster than a person can see and respond (under 0.25 s), so this result is not included in rankings or percentiles.',
     title: 'Your results',
