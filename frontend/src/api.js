@@ -40,3 +40,8 @@ export const fetchSolverBaseline = () => api.get('/api/solver-baseline')
 export default api
 
 export const fetchSelfTestResults = (sessionId) => api.get(`/api/selftest/results/${encodeURIComponent(sessionId)}`)
+
+export const setSelfTestNickname = (sessionId, nickname) =>
+  api.post('/api/selftest/nickname', { session_id: sessionId, nickname })
+
+export const fetchLeaderboard = (day) => api.get('/api/leaderboard', { params: day ? { day } : {} })

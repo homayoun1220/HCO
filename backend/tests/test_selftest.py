@@ -138,6 +138,24 @@ def test_results_only_for_public_sessions(client):
     assert client.get("/api/selftest/results/nope").status_code == 404
 
 
+def test_percentile_ignores_implausible_peers(client, db_path, fixed_schedule, monkeypatch):
+    monkeypatch.setattr(selftest, "MIN_PEERS", 2)
+    peers = []
+    for _ in range(3):
+        s = _start(client)
+        _play(client, db_path, s, 3)
+        client.post("/api/session/complete", json={"session_id": s["session_id"]})
+        peers.append(s["session_id"])
+    con = sqlite3.connect(db_path)
+    con.execute("UPDATE trials SET latency = 1.0 WHERE session_id IN (?, ?)", peers[:2])
+    con.commit()
+    con.close()
+    # the third peer answered in microseconds (scripted) and is screened out
+    me = peers[0]
+    res = client.get(f"/api/selftest/results/{me}").json()
+    assert res["overall"]["peers"] == 1  # peers[1] only; peers[2] screened out, me excluded
+
+
 def test_percentile():
     assert selftest.percentile(5, [1] * 5) is None
     others = list(range(20))

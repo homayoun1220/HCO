@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { completeSession, fetchFamilies, issueChallenge, startSession, submitChallenge } from '../api'
 import Timer from '../components/Timer'
 import ChallengeErrorBoundary from '../components/ChallengeErrorBoundary'
@@ -143,6 +143,11 @@ export default function SelfTest() {
           >
             {phase === 'starting' ? t('selftest.starting') : t('selftest.start')}
           </button>
+          <p className="mt-6">
+            <Link to="/leaderboard" className="text-sm text-gray-400 hover:text-accent">
+              {t('leaderboard.view')} →
+            </Link>
+          </p>
         </div>
       </div>
     )

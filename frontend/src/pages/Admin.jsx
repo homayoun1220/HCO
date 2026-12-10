@@ -8,18 +8,21 @@ import {
   fetchAdminHealth,
   fetchAdminSessions,
   fetchAdminSpeedTrials,
+  fetchHumanAiGap,
   fetchAdminStats,
   fetchPublicHealth,
   getAdminToken,
 } from '../adminApi'
 import AdminAnalytics from '../components/AdminAnalytics'
 import AdminSpeedTrials from '../components/AdminSpeedTrials'
+import AdminHumanAi from '../components/AdminHumanAi'
 
 const REFRESH_MS = 15000
 const TABS = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'analytics', label: 'Analytics' },
   { id: 'speed-trials', label: 'Speed Trials' },
+  { id: 'human-ai', label: 'Human vs AI' },
   { id: 'sessions', label: 'Sessions' },
 ]
 
@@ -140,6 +143,7 @@ export default function Admin() {
   const [stats, setStats] = useState(null)
   const [analytics, setAnalytics] = useState(null)
   const [speedTrials, setSpeedTrials] = useState(null)
+  const [humanAi, setHumanAi] = useState(null)
   const [sessions, setSessions] = useState([])
   const [sessionsFilter, setSessionsFilter] = useState('clean')
   const [health, setHealth] = useState(null)
@@ -215,6 +219,24 @@ export default function Admin() {
     const id = setInterval(loadAnalytics, 30000)
     return () => clearInterval(id)
   }, [authed, tab, loadAnalytics])
+
+  const loadHumanAi = useCallback(async () => {
+    try {
+      setHumanAi(await fetchHumanAiGap())
+    } catch (err) {
+      if (err?.response?.status === 401) {
+        clearAdminToken()
+        setAuthed(false)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!authed || tab !== 'human-ai') return undefined
+    loadHumanAi()
+    const id = setInterval(loadHumanAi, 30000)
+    return () => clearInterval(id)
+  }, [authed, tab, loadHumanAi])
 
   useEffect(() => {
     if (!authed || tab !== 'speed-trials') return undefined
@@ -411,6 +433,8 @@ export default function Admin() {
         {tab === 'analytics' && <AdminAnalytics data={analytics} />}
 
         {tab === 'speed-trials' && <AdminSpeedTrials data={speedTrials} />}
+
+        {tab === 'human-ai' && <AdminHumanAi data={humanAi} />}
 
         {tab === 'sessions' && (
         <div className="rounded-2xl border border-[#2a2a38] bg-card p-6">

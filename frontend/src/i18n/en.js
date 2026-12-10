@@ -1,6 +1,7 @@
 import tasks from './tasks.en'
 import lab from './lab.en'
 import selftest from './selftest.en'
+import leaderboard from './leaderboard.en'
 
 export default {
   lang: {
@@ -175,4 +176,5 @@ export default {
   tasks,
   lab,
   selftest,
+  leaderboard,
 }

@@ -74,6 +74,9 @@ async def _migrate(db: aiosqlite.Connection) -> None:
         # except lab sessions created on the development branches.
         await db.execute("ALTER TABLE sessions ADD COLUMN dataset TEXT NOT NULL DEFAULT 'study'")
         await db.execute("UPDATE sessions SET dataset = 'lab' WHERE mode = 'lab'")
+    if "nickname" not in columns:
+        # Optional, opt-in leaderboard name for public self-test sessions only.
+        await db.execute("ALTER TABLE sessions ADD COLUMN nickname TEXT")
     async with db.execute("PRAGMA table_info(trials)") as cursor:
         trial_columns = {row[1] async for row in cursor}
     # Plugin families: the seed and difficulty regenerate the exact challenge.
@@ -624,16 +627,61 @@ async def get_session_trials(session_id: str) -> List[Dict[str, Any]]:
             return [dict(r) for r in await cursor.fetchall()]
 
 
-async def public_session_scores(exclude_session_id: Optional[str] = None) -> List[float]:
-    """Score (sum of difficulty over passed trials) of every completed public session."""
+async def public_session_trials() -> Dict[str, List[Dict[str, Any]]]:
+    """Submitted trials of every completed public session, by session id."""
     async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
         async with db.execute(
             """
-            SELECT s.id, COALESCE(SUM(CASE WHEN t.passed THEN t.difficulty ELSE 0 END), 0)
+            SELECT s.id AS sid, t.family, t.latency, t.passed, t.delta_resp, t.difficulty
             FROM sessions s LEFT JOIN trials t ON t.session_id = s.id AND t.status = 'submitted'
             WHERE s.dataset = 'public' AND s.completed_at IS NOT NULL
-            GROUP BY s.id
             """
         ) as cursor:
             rows = await cursor.fetchall()
-    return [float(score) for sid, score in rows if sid != exclude_session_id]
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for r in rows:
+        trials = out.setdefault(r["sid"], [])
+        if r["family"] is not None:
+            trials.append({k: r[k] for k in ("family", "latency", "passed", "delta_resp", "difficulty")})
+    return out
+
+
+async def set_nickname(session_id: str, nickname: Optional[str]) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("UPDATE sessions SET nickname = ? WHERE id = ? AND dataset = 'public'", (nickname, session_id))
+        await db.commit()
+
+
+async def leaderboard_sessions(day: str) -> List[Dict[str, Any]]:
+    """Completed public sessions with a nickname that started on `day` (UTC)."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT id, nickname, block_order FROM sessions
+            WHERE dataset = 'public' AND completed_at IS NOT NULL AND nickname IS NOT NULL
+              AND substr(started_at, 1, 10) = ?
+            """,
+            (day,),
+        ) as cursor:
+            sessions = [dict(r) for r in await cursor.fetchall()]
+    out = []
+    for s in sessions:
+        out.append({"session_id": s["id"], "nickname": s["nickname"], "schedule": json.loads(s["block_order"]),
+                    "trials": await get_session_trials(s["id"])})
+    return out
+
+
+async def public_trials() -> List[Dict[str, Any]]:
+    """Submitted trials of all completed public self-test sessions."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT t.session_id, t.family, t.latency, t.passed, t.delta_resp, t.difficulty
+            FROM trials t JOIN sessions s ON s.id = t.session_id
+            WHERE s.dataset = 'public' AND s.completed_at IS NOT NULL AND t.status = 'submitted'
+            """
+        ) as cursor:
+            return [dict(r) for r in await cursor.fetchall()]

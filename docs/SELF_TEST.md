@@ -52,3 +52,40 @@ It has no session id, nickname, date or other identifier
   difficulty, so it is comparable only roughly.
 - `HCO_SELFTEST_SECONDS` changes the duration; it exists for local
   development and screenshots only.
+
+## Leaderboard and nicknames
+
+- After finishing, a player may add a nickname on the results page
+  (`POST /api/selftest/nickname`, null removes it). Nothing is sent unless
+  the player submits it.
+- Validation: 2-20 characters, letters/digits/space/_ . -, NFKC-normalised.
+  No links or e-mail addresses, no reserved names, and an optional
+  substring blocklist in `HCO_NICKNAME_BLOCKLIST` (comma-separated).
+- `GET /api/leaderboard?day=YYYY-MM-DD` (UTC, default today) lists each
+  nickname's best completed session, ranked by score (difficulty-weighted
+  solved tasks in 3 minutes), then tau_h, then accuracy. Top 50. It
+  returns no session ids. Page: `/leaderboard`.
+- Moderation (admin): `GET /api/admin/leaderboard?day=` lists session ids
+  with nicknames; `DELETE /api/admin/nickname/{session_id}` removes a
+  nickname and keeps the results.
+- Nicknames are never in the study export.
+
+## Plausibility screen
+
+Client-rendered families send what the client draws, so a script can
+answer them almost instantly. A session in which more than 20% of passed
+trials took under 0.25 s (`selftest.MIN_HUMAN_LATENCY_S`,
+`MAX_FAST_SHARE`) still gets its results page, with a "not ranked" note.
+It is left out of the leaderboard, other players' percentiles and the
+admin human-vs-AI gap; the gap view reports how many were excluded.
+
+## Admin: Human vs AI
+
+`GET /api/admin/human-ai-gap` (admin tab "Human vs AI"), per self-test
+family:
+- sessions, trials, accuracy and mean pass latency of plausible completed
+  public sessions;
+- human tau_h: median over sessions, and pooled;
+- accuracy by difficulty level;
+- the best AI result and gap = human median tau_h - AI tau_h (positive
+  means humans ahead).

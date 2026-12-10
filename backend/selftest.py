@@ -24,6 +24,15 @@ SCHEDULE_LENGTH = 120  # more than anyone can finish in 3 minutes
 ANCHOR_FAMILY = "reasoning"  # always included: it has the published solver baseline
 MIN_PEERS = 10  # fewer completed sessions than this: no percentile
 
+# Plausibility screen for public rankings. Below ~250 ms nobody can see a
+# stimulus, decide and respond through a browser round trip; a session with
+# many passes that fast is almost certainly scripted (the client-rendered
+# families expose their answers to code that reads the payload). Such
+# sessions still get their own results page, but are kept out of the
+# leaderboard, other people's percentiles and the admin human-vs-AI gap.
+MIN_HUMAN_LATENCY_S = 0.25
+MAX_FAST_SHARE = 0.2
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AI_RESULTS_GLOB = os.environ.get(
     "HCO_AI_BENCHMARK_GLOB", os.path.join(ROOT, "analysis", "ai_benchmark_results*.csv")
@@ -85,6 +94,14 @@ def summarize(trials: List[Dict[str, Any]], schedule: List[str]) -> Dict[str, An
         # pooled: total deadline time of passed trials / total time spent on them
         overall["tau_h"] = tau_h(sum(t["delta_resp"] for t in passed), sum(t["latency"] for t in passed))
     return {"families": [families[n] for n in order], "overall": overall}
+
+
+def is_plausible(trials: List[Dict[str, Any]]) -> bool:
+    passed = [t for t in trials if t["passed"]]
+    if not passed:
+        return True
+    fast = sum(t["latency"] < MIN_HUMAN_LATENCY_S for t in passed)
+    return fast / len(passed) <= MAX_FAST_SHARE
 
 
 def percentile(score: float, others: List[float]) -> Optional[float]:

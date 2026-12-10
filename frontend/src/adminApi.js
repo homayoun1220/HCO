@@ -78,3 +78,8 @@ export async function fetchPublicHealth() {
   const { data } = await axios.get(`${API_BASE}/api/health`)
   return data
 }
+
+export async function fetchHumanAiGap() {
+  const { data } = await adminClient().get('/api/admin/human-ai-gap')
+  return data
+}
