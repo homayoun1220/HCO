@@ -1,11 +1,14 @@
-fastapi
-uvicorn
-aiosqlite
-pillow
-numpy
-python-multipart
-cryptography
-pandas
-scipy
-matplotlib
-seaborn
+# Pinned for reproducible builds (verified with Python 3.12 in Docker and 3.14 locally).
+# To upgrade: bump versions here, rebuild, and run the test suite.
+fastapi==0.166.0
+uvicorn==0.56.0
+aiosqlite==0.22.1
+pillow==13.0.0
+numpy==2.5.5
+python-multipart==0.0.34
+# Not imported by the API; kept for the analysis scripts and their tests.
+cryptography==51.0.1
+pandas==3.1.2
+scipy==1.18.1
+matplotlib==3.11.2
+seaborn==0.13.2
