@@ -97,8 +97,15 @@ def test_schedule_is_enforced(client):
     r = client.post("/api/challenge/issue", json={"session_id": sid, "family": wrong, "trial_index": 0})
     assert r.status_code == 409
     assert _issue(client, sid, sched, 1).status_code == 409  # skipping ahead
-    assert _issue(client, sid, sched, 0).status_code == 200
-    assert _issue(client, sid, sched, 0).status_code == 409  # replay
+    first = _issue(client, sid, sched, 0)
+    assert first.status_code == 200
+    again = _issue(client, sid, sched, 0)  # asking again: same challenge, no re-roll
+    assert again.status_code == 200 and again.json()["reissued"] is True
+    assert again.json()["challenge_id"] == first.json()["challenge_id"]
+    assert again.json()["challenge_data"] == first.json()["challenge_data"]
+    cid = first.json()["challenge_id"]
+    client.post("/api/challenge/submit", json={"session_id": sid, "challenge_id": cid, "response": {}})
+    assert _issue(client, sid, sched, 0).status_code == 409  # answered: no second issue
 
 
 def test_no_new_trials_after_time_limit(client, monkeypatch):

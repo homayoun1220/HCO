@@ -18,13 +18,29 @@ export const startSession = (prolificPid, studyId, opts = {}) =>
     family: opts.family ?? '',
   })
 
-export const issueChallenge = (sessionId, family, trialIndex, opts = {}) =>
-  api.post('/api/challenge/issue', {
+// Signed challenge envelopes ("binding") by challenge id. The server signs
+// every issued challenge and requires the envelope back with the answer.
+const bindings = new Map()
+const MAX_BINDINGS = 200
+
+export const rememberBinding = (data) => {
+  if (!data?.challenge_id || !data.binding) return
+  bindings.set(data.challenge_id, data.binding)
+  if (bindings.size > MAX_BINDINGS) bindings.delete(bindings.keys().next().value)
+}
+
+export const bindingFor = (challengeId) => bindings.get(challengeId) ?? null
+
+export const issueChallenge = async (sessionId, family, trialIndex, opts = {}) => {
+  const res = await api.post('/api/challenge/issue', {
     session_id: sessionId,
     family,
     trial_index: trialIndex,
     ...(opts.difficulty != null ? { difficulty: opts.difficulty } : {}),
   })
+  rememberBinding(res.data)
+  return res
+}
 
 export const fetchFamilies = () => api.get('/api/families')
 
@@ -33,6 +49,7 @@ export const submitChallenge = (sessionId, challengeId, response) =>
     session_id: sessionId,
     challenge_id: challengeId,
     response,
+    binding: bindingFor(challengeId),
   })
 
 export const completeSession = (sessionId) =>

@@ -10,6 +10,10 @@ import pytest
 # Point the default path at a throwaway file before `db` is imported anywhere,
 # so nothing can ever touch backend/hco_study.db or /data.
 os.environ["HCO_DB_PATH"] = os.path.join(tempfile.mkdtemp(prefix="hco-test-"), "unused.db")
+# Signing key and binding secret: generated once into a throwaway directory.
+os.environ["HCO_KEY_DIR"] = tempfile.mkdtemp(prefix="hco-test-keys-")
+for _var in ("HCO_SERVER_SECRET", "HCO_SIGNING_KEY", "HCO_SIGNING_KEYS_PREVIOUS"):
+    os.environ.pop(_var, None)
 
 import admin_auth  # noqa: E402
 import db  # noqa: E402
@@ -43,9 +47,32 @@ def fresh_rate_limits():
     limiter.reset()
 
 
+class BindingClient(TestClient):
+    """Like the frontend's api.js: remembers the signed binding of every
+    issued challenge and sends it back on submit, unless the test passes
+    its own `binding` (or `binding: None` to send none at all)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.bindings = {}
+
+    def post(self, url, *args, **kwargs):
+        body = kwargs.get("json")
+        if url == "/api/challenge/submit" and isinstance(body, dict):
+            if "binding" not in body:
+                kwargs["json"] = {**body, "binding": self.bindings.get(body.get("challenge_id"), {})}
+            elif body["binding"] is None:
+                kwargs["json"] = {k: v for k, v in body.items() if k != "binding"}
+        response = super().post(url, *args, **kwargs)
+        if url == "/api/challenge/issue" and response.status_code == 200:
+            data = response.json()
+            self.bindings[data["challenge_id"]] = data["binding"]
+        return response
+
+
 @pytest.fixture
 def client(db_path):
-    with TestClient(main.app) as c:
+    with BindingClient(main.app) as c:
         yield c
 
 

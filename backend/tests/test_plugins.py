@@ -76,17 +76,11 @@ def test_base_class_requires_build():
 
 
 def test_seed_is_identity_window_and_index_bound():
-    base = crypto.derive_seed("alice", "w1", 0, "nonce")
-    assert base == crypto.derive_seed("alice", "w1", 0, "nonce")
-    others = {
-        crypto.derive_seed("bob", "w1", 0, "nonce"),
-        crypto.derive_seed("alice", "w2", 0, "nonce"),
-        crypto.derive_seed("alice", "w1", 1, "nonce"),
-        crypto.derive_seed("alice", "w1", 0, "other-nonce"),
-    }
-    assert base not in others and len(others) == 4
-    tag = crypto.compute_binding_tag("alice", "w1", 0, "nonce")
-    assert crypto.seed_from_binding_tag(tag) == base
+    base = crypto.derive_seed("alice", 7, 0)
+    assert base == crypto.derive_seed("alice", 7, 0)
+    others = {crypto.derive_seed("bob", 7, 0), crypto.derive_seed("alice", 8, 0), crypto.derive_seed("alice", 7, 1)}
+    assert base not in others and len(others) == 3
+    assert crypto.seed_from_binding_tag(crypto.binding_tag("alice", 7, 0)) == base
     assert 0 <= base < 2**64
 
 
@@ -101,14 +95,13 @@ def test_api_challenge_is_reproducible_from_stored_values(client, db_path):
 
         conn = sqlite3.connect(db_path)
         row = conn.execute(
-            "SELECT t.challenge_data, t.seed, t.difficulty, t.nonce, t.participant_id, t.trial_index"
+            "SELECT t.challenge_data, t.seed, t.difficulty, t.window_index, t.participant_id, t.binding_index"
             " FROM trials t WHERE challenge_id = ?",
             (body["challenge_id"],),
         ).fetchone()
         conn.close()
-        stored, seed, difficulty, nonce, participant, index = row
-        window = f"{session['session_id']}:{family}:{index}"
-        assert int(seed) == crypto.derive_seed(participant, window, index, nonce)
+        stored, seed, difficulty, window, participant, index = row
+        assert int(seed) == crypto.derive_seed(participant, window, index)
         regenerated = challenges.get(family).generate(int(seed), difficulty)
         assert regenerated.stored == json.loads(stored)
         assert regenerated.public == body["challenge_data"]

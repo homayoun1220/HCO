@@ -8,7 +8,7 @@ import tempfile
 os.environ.setdefault("HCO_DB_PATH", os.path.join(tempfile.mkdtemp(prefix="hco-test-"), "unused.db"))
 
 import pytest  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+from tests.conftest import BindingClient as TestClient  # noqa: E402
 
 import admin_analytics  # noqa: E402
 import admin_auth  # noqa: E402
