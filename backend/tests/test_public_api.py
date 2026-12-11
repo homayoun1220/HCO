@@ -71,7 +71,10 @@ def test_keys_are_stored_hashed_and_shown_once(client, admin_headers, api_key, d
     rows = conn.execute("SELECT * FROM api_clients").fetchall()
     dump = json.dumps(rows)
     conn.close()
-    assert key not in dump and key.split("_")[2] not in dump
+    # The secret is base64url and may itself contain "_", so take it from the
+    # regex group rather than splitting the key on "_".
+    secret = api_keys.KEY_RE.match(key).group(2)
+    assert key not in dump and secret not in dump
     assert api_keys.hash_key(key) in dump
     listed = client.get("/api/admin/api-clients", headers=admin_headers).json()["clients"]
     assert [c["name"] for c in listed] == ["Example dApp"]
