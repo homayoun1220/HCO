@@ -17,7 +17,7 @@ You can also render it from JavaScript:
 
 ```js
 const handle = HCO.render(document.getElementById('box'), {
-  sitekey: 'site_…', identity: wallet, lang: 'fa',      // en | es | fa (Persian, right-to-left)
+  sitekey: 'site_…', identity: wallet, lang: 'es',      // en (default) | es
   family: 'reasoning',                                   // optional
   onSuccess: ({ token, claims, expires_at }) => { … },
   onError: ({ reason }) => { … },

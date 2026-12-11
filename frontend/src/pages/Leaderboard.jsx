@@ -51,7 +51,7 @@ export default function Leaderboard() {
         {data && data.entries.length > 0 && (
           <div className="overflow-x-auto rounded-xl border border-[#2a2a38]">
             <table className="w-full text-sm" data-testid="leaderboard-table">
-              <thead className="bg-card text-gray-400 text-start">
+              <thead className="bg-card text-gray-400 text-left">
                 <tr>
                   <th className="px-3 py-2">{t('leaderboard.rank')}</th>
                   <th className="px-3 py-2">{t('leaderboard.nickname')}</th>

@@ -11,13 +11,13 @@ const HCO = shim.exports
 
 describe('widget script (public/widget/v1.js)', () => {
   it('builds an iframe URL the embed page accepts', () => {
-    const url = HCO._frameUrl('https://hco.example', { sitekey: 'site_0123456789abcdef01234567', identity: '0xAbC', lang: 'fa', family: 'reasoning' },
+    const url = HCO._frameUrl('https://hco.example', { sitekey: 'site_0123456789abcdef01234567', identity: '0xAbC', lang: 'es', family: 'reasoning' },
       'https://shop.example', 'w_0123456789ab')
     const u = new URL(url)
     expect(u.origin + u.pathname).toBe('https://hco.example/embed')
     const p = parseEmbedParams(u.search)
     expect(p.errors).toEqual([])
-    expect(p).toMatchObject({ origin: 'https://shop.example', identity: '0xAbC', lang: 'fa', family: 'reasoning', wid: 'w_0123456789ab' })
+    expect(p).toMatchObject({ origin: 'https://shop.example', identity: '0xAbC', lang: 'es', family: 'reasoning', wid: 'w_0123456789ab' })
   })
 
   it('only accepts messages from its own iframe on the HCO origin', () => {

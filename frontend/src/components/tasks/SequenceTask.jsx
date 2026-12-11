@@ -59,7 +59,7 @@ export default function SequenceTask({ challengeData, onSubmit, disabled }) {
 
   return (
     <div className="w-full max-w-sm mx-auto flex flex-col items-center gap-4">
-      <p className="text-center text-lg font-medium" dir="auto" data-testid="task-prompt">
+      <p className="text-center text-lg font-medium" data-testid="task-prompt">
         {playing ? t('tasks.sequence.watch') : promptText(t, challengeData)}
       </p>
       <div
@@ -81,7 +81,7 @@ export default function SequenceTask({ challengeData, onSubmit, disabled }) {
         ))}
       </div>
       {!playing && (
-        <p dir="auto" className="text-sm text-gray-400">
+        <p className="text-sm text-gray-400">
           {count} / {sequence.length}
         </p>
       )}
