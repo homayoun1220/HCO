@@ -11,7 +11,7 @@ import math
 import os
 import random
 from glob import glob
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 import challenges
 import solver_baseline
@@ -39,14 +39,33 @@ AI_RESULTS_GLOB = os.environ.get(
 )
 
 
-def make_schedule(rng: random.Random) -> List[str]:
-    pool = [f for f in challenges.for_mode("self_test") if f != ANCHOR_FAMILY]
-    chosen = [ANCHOR_FAMILY] + rng.sample(pool, FAMILIES_PER_SESSION - 1)
+# Accessibility options of a self-test session -> requirement a family must meet.
+ACCESSIBILITY_REQUIREMENTS = {
+    "reduced_motion": "motion_free",
+    "color_safe": "color_independent",
+    "screen_reader": "screen_reader",
+    "keyboard": "keyboard",
+}
+
+
+def excluded_families(options: Optional[Dict[str, Any]]) -> List[str]:
+    """Self-test families that do not meet the person's accessibility needs."""
+    needs = [req for opt, req in ACCESSIBILITY_REQUIREMENTS.items() if (options or {}).get(opt)]
+    return sorted(
+        f for f in challenges.for_mode("self_test")
+        if not all(challenges.get(f).accessibility.get(req, False) for req in needs)
+    )
+
+
+def make_schedule(rng: random.Random, exclude: Iterable[str] = ()) -> List[str]:
+    excluded = set(exclude)
+    pool = [f for f in challenges.for_mode("self_test") if f != ANCHOR_FAMILY and f not in excluded]
+    chosen = [ANCHOR_FAMILY] + rng.sample(pool, min(len(pool), FAMILIES_PER_SESSION - 1))
     schedule: List[str] = []
     while len(schedule) < SCHEDULE_LENGTH:
         block = list(chosen)
         rng.shuffle(block)
-        if schedule and block[0] == schedule[-1]:  # no family twice in a row
+        if len(block) > 1 and schedule and block[0] == schedule[-1]:  # no family twice in a row
             block[0], block[-1] = block[-1], block[0]
         schedule.extend(block)
     return schedule[:SCHEDULE_LENGTH]

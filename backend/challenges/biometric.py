@@ -68,6 +68,7 @@ def verify_response(challenge: Dict[str, Any], response: Dict[str, Any]) -> bool
 @register
 class BiometricFamily(ChallengeFamily):
     name = "biometric"
+    accessibility = {'keyboard': True, 'screen_reader': True, 'color_independent': True, 'motion_free': True, 'note': 'Study family (unchanged): needs a microphone and speech; not usable by people who cannot speak.'}
     title = "Read aloud"
     description = "Read a short phrase aloud (microphone)."
     interaction = "audio"

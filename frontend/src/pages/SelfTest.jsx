@@ -6,6 +6,9 @@ import ChallengeErrorBoundary from '../components/ChallengeErrorBoundary'
 import { taskFor } from '../components/tasks/registry'
 import { useT } from '../i18n/LanguageContext'
 import { errorText, isRateLimited, retryAfterSeconds } from '../rateLimit'
+import AccessibilityPanel from '../components/AccessibilityPanel'
+import { useA11y } from '../A11yContext'
+import { sessionAccessibility } from '../a11yPrefs'
 
 const FEEDBACK_MS = 450
 
@@ -23,6 +26,9 @@ export default function SelfTest() {
   const [solved, setSolved] = useState(0)
 
   const interactions = useRef({})
+  const [families, setFamilies] = useState([])
+  const { prefs, systemReducedMotion } = useA11y()
+  const taskRef = useRef(null)
   const sessionRef = useRef(null)
   const scheduleRef = useRef([])
   const indexRef = useRef(0)
@@ -34,9 +40,18 @@ export default function SelfTest() {
     fetchFamilies()
       .then(({ data }) => {
         interactions.current = Object.fromEntries(data.families.map((f) => [f.name, f.interaction]))
+        setFamilies(data.families)
       })
       .catch(() => {})
   }, [])
+
+  // Keyboard users: move focus into each new task (its board, answer field
+  // or first option) without scrolling.
+  useEffect(() => {
+    if (!challenge || !taskRef.current) return
+    const target = taskRef.current.querySelector('[role=application], input, button, [role=button]')
+    target?.focus({ preventScroll: true })
+  }, [challenge?.challenge_id])
 
   const finish = useCallback(async () => {
     if (finishedRef.current) return
@@ -79,7 +94,10 @@ export default function SelfTest() {
     setError(null)
     setPhase('starting')
     try {
-      const { data } = await startSession('', '', { mode: 'self_test' })
+      const { data } = await startSession('', '', {
+        mode: 'self_test',
+        accessibility: sessionAccessibility(prefs, systemReducedMotion),
+      })
       sessionRef.current = data.session_id
       scheduleRef.current = data.block_order
       endsAtRef.current = performance.now() + data.time_limit_s * 1000
@@ -140,6 +158,7 @@ export default function SelfTest() {
               ))}
             </ul>
           </section>
+          <AccessibilityPanel families={families} />
           {error && <p className="text-danger mb-4">{error}</p>}
           <button
             type="button"
@@ -202,13 +221,18 @@ export default function SelfTest() {
               <ChallengeErrorBoundary resetKey={challenge.challenge_id}>
                 {/* Stimuli keep their physical layout in every language (sequences,
                     left/right shapes); prompts inside set their own direction. */}
-                <div dir="ltr">
+                <div dir="ltr" ref={taskRef}>
                   <Task challengeData={challenge.challenge_data} onSubmit={submit} disabled={!running} />
                 </div>
               </ChallengeErrorBoundary>
             )}
+            {/* Always present, so screen readers announce each result. */}
+            <div className="sr-only" aria-live="polite" data-testid="selftest-announce">
+              {feedback ? t(`selftest.${feedback}`) : ''}
+            </div>
             {feedback && (
               <div
+                aria-hidden="true"
                 className={`absolute inset-0 rounded-2xl flex items-center justify-center text-3xl font-bold bg-background/70 ${
                   feedback === 'correct' ? 'text-accent' : 'text-danger'
                 }`}

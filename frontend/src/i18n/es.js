@@ -193,6 +193,7 @@ export default {
     progress: '{{passed}} de {{quota}} acertijos resueltos',
     badSite: 'Este widget no está configurado para este sitio web.',
     error: 'Algo salió mal. Inténtalo de nuevo.',
+    textPuzzle: 'Usar un acertijo de texto',
     poweredBy: 'Human Challenge Oracle',
   },
   publicLang: {

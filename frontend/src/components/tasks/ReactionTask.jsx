@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../../i18n/LanguageContext'
+import { useA11y } from '../../A11yContext'
+import { isActivateKey } from './keyboardCursor'
 import { promptText } from './taskText'
 import { useTaps } from './useTaps'
 
@@ -9,7 +11,9 @@ import { useTaps } from './useTaps'
 export default function ReactionTask({ challengeData, onSubmit, disabled }) {
   const t = useT()
   const boxRef = useRef(null)
-  const { record, taps } = useTaps(challengeData)
+  const { record, recordAt, taps } = useTaps(challengeData)
+  const { safePalette, active: a11yActive } = useA11y()
+  const hintId = useId()
   const [shown, setShown] = useState(false)
   const [done, setDone] = useState(false)
   const sentRef = useRef(false)
@@ -40,6 +44,19 @@ export default function ReactionTask({ challengeData, onSubmit, disabled }) {
     send() // first tap ends the trial (early taps fail as anticipation)
   }
 
+  // Keyboard: Space/Enter responds at the cue (or the centre before it shows,
+  // which counts as anticipation, exactly like an early tap).
+  const onKeyDown = (e) => {
+    if (!isActivateKey(e.key)) return
+    e.preventDefault()
+    if (disabled || sentRef.current) return
+    if (shown) recordAt(cue.x, cue.y)
+    else recordAt(canvas.w / 2, canvas.h / 2)
+    send()
+  }
+
+  const isGo = cue.kind === 'go'
+
   return (
     <div className="w-full max-w-md mx-auto flex flex-col items-center gap-4">
       <p className="text-center text-lg font-medium" dir="auto" data-testid="task-prompt">
@@ -48,6 +65,11 @@ export default function ReactionTask({ challengeData, onSubmit, disabled }) {
       <div
         ref={boxRef}
         onPointerDown={onPointerDown}
+        onKeyDown={onKeyDown}
+        tabIndex={0}
+        role="application"
+        aria-label={`${t('tasks.a11y.board')}: ${promptText(t, challengeData)}`}
+        aria-describedby={hintId}
         className="relative w-full aspect-square rounded-xl bg-[#12121a] border border-[#2a2a38] touch-none select-none"
       >
         {!shown && !done && (
@@ -55,16 +77,27 @@ export default function ReactionTask({ challengeData, onSubmit, disabled }) {
         )}
         {shown && !done && (
           <span
-            className={`absolute rounded-full ${cue.kind === 'go' ? 'bg-[#66bb6a]' : 'bg-danger'}`}
+            role="img"
+            aria-label={t(isGo ? 'tasks.a11y.go' : 'tasks.a11y.stop')}
+            className={`absolute flex items-center justify-center text-background font-black ${
+              isGo ? 'bg-go rounded-full' : `bg-danger ${safePalette ? 'rounded-md' : 'rounded-full'}`
+            }`}
             style={{
               left: `${((cue.x - cue.r) / canvas.w) * 100}%`,
               top: `${((cue.y - cue.r) / canvas.h) * 100}%`,
               width: `${((2 * cue.r) / canvas.w) * 100}%`,
               height: `${((2 * cue.r) / canvas.h) * 100}%`,
             }}
-          />
+          >
+            {safePalette && !isGo && <span aria-hidden="true" className="text-3xl leading-none">×</span>}
+          </span>
         )}
       </div>
+      {a11yActive && (
+        <p id={hintId} dir="auto" className="text-xs text-gray-500 text-center">
+          {t('tasks.a11y.reactionHint')}
+        </p>
+      )}
     </div>
   )
 }

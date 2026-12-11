@@ -123,6 +123,7 @@ def verify_response(challenge: Dict[str, Any], response: Dict[str, Any]) -> bool
 @register
 class PerceptualFamily(ChallengeFamily):
     name = "perceptual"
+    accessibility = {'keyboard': True, 'screen_reader': False, 'color_independent': True, 'motion_free': True, 'note': 'Study family (unchanged): shape matching needs sight.'}
     title = "Shape matching (v1)"
     description = "Pick the transformed copy of an abstract image."
     interaction = "choice"

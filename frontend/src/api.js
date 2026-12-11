@@ -16,6 +16,7 @@ export const startSession = (prolificPid, studyId, opts = {}) =>
     study_id: studyId,
     mode: opts.mode ?? 'standard',
     family: opts.family ?? '',
+    ...(opts.accessibility ? { accessibility: opts.accessibility } : {}),
   })
 
 // Signed challenge envelopes ("binding") by challenge id. The server signs

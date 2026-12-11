@@ -27,6 +27,16 @@ export default {
   mot: { cue: 'Remember the {{n}} highlighted dots…', track: 'Follow them…' },
   sequence: { watch: 'Watch the sequence…' },
   reaction: { wait: 'Wait…' },
+  a11y: {
+    boardHint: 'Keyboard: arrow keys move the cursor (Shift for small steps); Enter or Space taps.',
+    board: 'Task board',
+    option: 'Option {{n}} of {{total}}',
+    choiceHint: 'Keyboard: press 1 to {{n}}, or Tab to an option and press Enter.',
+    cell: 'Row {{r}}, column {{c}}',
+    reactionHint: 'Keyboard: press Space or Enter when the go circle appears; do nothing for the stop square.',
+    go: 'Go',
+    stop: 'Stop',
+  },
   families: {
     stroop: 'Colour conflict',
     visual_search: 'Find the T',

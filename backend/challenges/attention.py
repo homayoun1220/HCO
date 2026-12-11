@@ -93,6 +93,7 @@ def verify_response(challenge: Dict[str, Any], response: Dict[str, Any]) -> bool
 @register
 class AttentionFamily(ChallengeFamily):
     name = "attention"
+    accessibility = {'keyboard': False, 'screen_reader': False, 'color_independent': True, 'motion_free': False, 'note': 'Study family (unchanged): click where a moving dot stopped; needs a pointer, sight and motion.'}
     title = "Dot tracking"
     description = "Follow a moving dot and click where it stopped."
     interaction = "click"

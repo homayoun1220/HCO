@@ -46,7 +46,7 @@ def _play(client, db_path, session, n, right=lambda i: True):
 @pytest.fixture
 def fixed_schedule(monkeypatch):
     """A schedule of families answerable instantly (no reaction foreperiod)."""
-    monkeypatch.setattr(selftest, "make_schedule", lambda rng: (CONTROLLED * 30)[: selftest.SCHEDULE_LENGTH])
+    monkeypatch.setattr(selftest, "make_schedule", lambda rng, exclude=(): (CONTROLLED * 30)[: selftest.SCHEDULE_LENGTH])
 
 
 def test_schedule_mixes_families_and_includes_anchor():

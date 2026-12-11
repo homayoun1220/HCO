@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useT } from '../i18n/LanguageContext'
+import { themeColor } from '../themeColor'
 
 const RADIUS = 54
 const STROKE = 8
@@ -47,15 +48,15 @@ export default function Timer({ deltaResp, onExpire, isRunning }) {
   const offset = CIRCUMFERENCE * (1 - progress)
   const seconds = Math.ceil(remaining)
 
-  let color = '#00d4aa'
+  let color = themeColor('accent', '#00d4aa')
   if (remaining <= 3) color = '#ffaa00'
-  if (remaining <= 2) color = '#ff4444'
+  if (remaining <= 2) color = themeColor('danger', '#ff4444')
 
   const isPulsing = remaining <= 2 && remaining > 0
 
   return (
     <div className={`relative flex items-center justify-center ${isPulsing ? 'timer-pulse' : ''}`}>
-      <svg width="140" height="140" className="-rotate-90">
+      <svg width="140" height="140" className="-rotate-90" aria-hidden="true">
         <circle
           cx="70"
           cy="70"

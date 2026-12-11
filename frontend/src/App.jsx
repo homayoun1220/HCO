@@ -17,6 +17,7 @@ import Embed from './pages/Embed'
 import RateLimitBanner from './components/RateLimitBanner'
 import PublicLanguageSwitcher from './components/PublicLanguageSwitcher'
 import { PublicLanguageProvider } from './i18n/LanguageContext'
+import { A11yProvider } from './A11yContext'
 import { loadSession } from './sessionStorage'
 
 export default function App() {
@@ -96,8 +97,10 @@ export default function App() {
 function PublicPage({ children }) {
   return (
     <PublicLanguageProvider>
-      <PublicLanguageSwitcher />
-      {children}
+      <A11yProvider>
+        <PublicLanguageSwitcher />
+        {children}
+      </A11yProvider>
     </PublicLanguageProvider>
   )
 }

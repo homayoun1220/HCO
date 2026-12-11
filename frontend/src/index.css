@@ -1,4 +1,21 @@
 @tailwind base;
+
+/* Theme colours as RGB triplets. Defaults = the original palette (#00d4aa,
+   #ff4444, #66bb6a); study pages never change them. */
+:root {
+  --hco-accent: 0 212 170;
+  --hco-danger: 255 68 68;
+  --hco-go: 102 187 106;
+}
+
+/* Colour-blind-safe palette (Okabe-Ito sky blue / orange), opt-in on the
+   public self-test and the widget. Distinguishable with protanopia,
+   deuteranopia and tritanopia; meaning is also carried by text and shape. */
+html.hco-palette-safe {
+  --hco-accent: 86 180 233;
+  --hco-danger: 230 159 0;
+  --hco-go: 86 180 233;
+}
 @tailwind components;
 @tailwind utilities;
 
@@ -29,4 +46,30 @@ body {
 /* Persian (public self-test and embed widget): a font with Persian glyphs. */
 :lang(fa) {
   font-family: 'Vazirmatn', 'Inter', system-ui, sans-serif;
+}
+
+/* Reduced motion on the public pages and the widget: the person's choice or
+   the operating-system setting. */
+html.hco-reduce-motion *,
+html.hco-reduce-motion *::before,
+html.hco-reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Visible keyboard focus on the public pages and the widget. */
+html.hco-public :focus-visible {
+  outline: 3px solid rgb(var(--hco-accent));
+  outline-offset: 2px;
+}
+
+.sr-only-focusable:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

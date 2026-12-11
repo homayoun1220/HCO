@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { useT } from '../../i18n/LanguageContext'
 import { promptText } from './taskText'
 import { useTaps } from './useTaps'
+import { CursorMark, useKeyboardCursor } from './keyboardCursor'
+import { useA11y } from '../../A11yContext'
+import { themeColor } from '../../themeColor'
 
 // Multiple-object tracking: cue (targets highlighted) -> motion from server
 // keyframes -> select phase (tap the targets). Submits after `select` picks.
 export default function MotTask({ challengeData, onSubmit, disabled }) {
   const t = useT()
   const canvasRef = useRef(null)
-  const { record, taps } = useTaps(challengeData)
+  const { record, recordAt, taps } = useTaps(challengeData)
+  const { safePalette, active: a11yActive } = useA11y()
   const [phase, setPhase] = useState('cue')
   const [picked, setPicked] = useState([])
   const sentRef = useRef(false)
@@ -27,8 +31,17 @@ export default function MotTask({ challengeData, onSubmit, disabled }) {
       positions.forEach(([x, y], i) => {
         ctx.beginPath()
         ctx.arc(x, y, radius, 0, Math.PI * 2)
-        ctx.fillStyle = highlight.includes(i) ? '#00d4aa' : picks.includes(i) ? '#ffca28' : '#9aa0b4'
+        const cue = highlight.includes(i)
+        ctx.fillStyle = cue ? themeColor('accent', '#00d4aa') : picks.includes(i) ? '#ffca28' : '#9aa0b4'
         ctx.fill()
+        if (cue && safePalette) {
+          // Colour-safe palette: cued dots also get a white ring (shape cue).
+          ctx.lineWidth = 3
+          ctx.strokeStyle = '#ffffff'
+          ctx.beginPath()
+          ctx.arc(x, y, radius + 4, 0, Math.PI * 2)
+          ctx.stroke()
+        }
       })
     }
     const tick = () => {
@@ -67,7 +80,10 @@ export default function MotTask({ challengeData, onSubmit, disabled }) {
 
   const onPointerDown = (e) => {
     if (disabled || phase !== 'select' || sentRef.current) return
-    const tap = record(e, canvasRef.current)
+    pick(record(e, canvasRef.current))
+  }
+
+  const pick = (tap) => {
     const final = frames[frames.length - 1]
     let best = -1
     let bestD = radius * 1.8
@@ -87,6 +103,14 @@ export default function MotTask({ challengeData, onSubmit, disabled }) {
     }
   }
 
+  const { cursor, onKeyDown } = useKeyboardCursor({
+    w: canvas.w,
+    h: canvas.h,
+    enabled: !disabled && phase === 'select' && !sentRef.current,
+    onActivate: ({ x, y }) => pick(recordAt(x, y)),
+    resetKey: challengeData,
+  })
+
   return (
     <div className="w-full max-w-md mx-auto flex flex-col items-center gap-4">
       <p className="text-center text-lg font-medium" dir="auto" data-testid="task-prompt">
@@ -96,13 +120,28 @@ export default function MotTask({ challengeData, onSubmit, disabled }) {
             ? promptText(t, challengeData)
             : t('tasks.mot.track')}
       </p>
-      <canvas
-        ref={canvasRef}
-        width={canvas.w}
-        height={canvas.h}
-        onPointerDown={onPointerDown}
-        className="w-full aspect-square rounded-xl border border-[#2a2a38] touch-none"
-      />
+      <div
+        className="relative w-full"
+        tabIndex={0}
+        role="application"
+        aria-label={`${t('tasks.a11y.board')}: ${promptText(t, challengeData)}`}
+        aria-describedby="mot-hint"
+        onKeyDown={onKeyDown}
+      >
+        <canvas
+          ref={canvasRef}
+          width={canvas.w}
+          height={canvas.h}
+          onPointerDown={onPointerDown}
+          className="w-full aspect-square rounded-xl border border-[#2a2a38] touch-none block"
+        />
+        {phase === 'select' && <CursorMark cursor={cursor} w={canvas.w} h={canvas.h} />}
+      </div>
+      {a11yActive && (
+        <p id="mot-hint" dir="auto" className="text-xs text-gray-500 text-center">
+          {t('tasks.a11y.boardHint')}
+        </p>
+      )}
       {phase === 'select' && (
         <p dir="auto" className="text-sm text-gray-400">
           {picked.length} / {challengeData.select}

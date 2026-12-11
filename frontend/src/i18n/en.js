@@ -193,6 +193,7 @@ export default {
     progress: '{{passed}} of {{quota}} puzzles solved',
     badSite: 'This widget is not set up for this website.',
     error: 'Something went wrong. Please try again.',
+    textPuzzle: 'Use a text puzzle instead',
     poweredBy: 'Human Challenge Oracle',
   },
   publicLang: {

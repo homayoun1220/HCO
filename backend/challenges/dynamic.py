@@ -45,6 +45,7 @@ def _mot_deadline(level):
 @register
 class MultipleObjectTrackingFamily(TraceFamily):
     name = "mot"
+    accessibility = {'keyboard': True, 'screen_reader': False, 'color_independent': True, 'motion_free': False, 'note': 'Cannot be made accessible with reduced motion or without sight: tracking moving dots is the task. Cued dots also get a ring in the colour-safe palette.'}
     title = "Track the targets"
     description = "Some dots flash; follow them as all dots move, then tap them."
     interaction = "mot"
@@ -153,6 +154,7 @@ def _seq_deadline(level):
 @register
 class SequenceMemoryFamily(TraceFamily):
     name = "sequence_memory"
+    accessibility = {'keyboard': True, 'screen_reader': False, 'color_independent': True, 'motion_free': True, 'note': 'Cells flash (brightness, not colour); grid cells are keyboard buttons. Not possible without sight.'}
     title = "Repeat the sequence"
     description = "Squares light up in order; tap them back in the same order."
     interaction = "sequence"
@@ -216,6 +218,7 @@ MIN_RT_MS = 100  # faster than this after the cue is anticipation
 @register
 class ReactionFamily(TraceFamily):
     name = "reaction"
+    accessibility = {'keyboard': True, 'screen_reader': False, 'color_independent': True, 'motion_free': True, 'note': 'Space or Enter responds. Go/no-go cues differ by shape as well as colour in the colour-safe palette. Not possible without sight.'}
     title = "Reaction"
     description = "Wait for the green circle and tap it as fast as you can; never tap a red one."
     interaction = "reaction"
