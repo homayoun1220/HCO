@@ -25,3 +25,8 @@ body {
 .timer-pulse {
   animation: pulse-ring 0.6s ease-in-out infinite;
 }
+
+/* Persian (public self-test and embed widget): a font with Persian glyphs. */
+:lang(fa) {
+  font-family: 'Vazirmatn', 'Inter', system-ui, sans-serif;
+}

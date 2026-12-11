@@ -195,6 +195,9 @@ export default {
     error: 'Algo salió mal. Inténtalo de nuevo.',
     poweredBy: 'Human Challenge Oracle',
   },
+  publicLang: {
+    label: 'Idioma',
+  },
   rateLimit: {
     message: 'Demasiadas solicitudes. Inténtalo de nuevo en {{s}} segundos.',
   },
