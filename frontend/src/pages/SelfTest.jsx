@@ -138,7 +138,7 @@ export default function SelfTest() {
 
   if (phase === 'intro' || phase === 'starting') {
     return (
-      <div className="min-h-screen px-4 py-10 md:px-8">
+      <div className="px-4 py-10 md:px-8">
         <div className="max-w-2xl mx-auto">
           <h1 className="text-3xl md:text-4xl font-bold mb-2">{t('selftest.title')}</h1>
           <p className="text-gray-400 mb-8">{t('selftest.subtitle')}</p>
@@ -185,7 +185,7 @@ export default function SelfTest() {
   const ss = String(remaining % 60).padStart(2, '0')
 
   return (
-    <div className="min-h-screen px-3 py-4 md:px-8 md:py-6">
+    <div className="px-3 py-4 md:px-8 md:py-6">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center justify-between mb-2 text-sm">
           <span className="text-gray-400">

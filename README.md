@@ -31,12 +31,13 @@ docker compose up --build
 
 | Service | URL |
 |---------|-----|
-| App (frontend) | http://localhost:8080 |
+| Public website (home, self-test, leaderboard, widget demo, developers) | http://localhost:8080 |
+| Research study entry | http://localhost:8080/study-entry |
 | API (backend) | http://localhost:8000 (bound to 127.0.0.1: reachable from this machine only) |
 | Health check | http://localhost:8000/api/health |
 | Admin dashboard | http://localhost:8080/admin (password: `HCO_ADMIN_PASSWORD`) |
 
-Prolific test URL: `http://localhost:8080/?PROLIFIC_PID=TEST123&STUDY_ID=STUDY456`
+Prolific test URL: `http://localhost:8080/?PROLIFIC_PID=TEST123&STUDY_ID=STUDY456`. A visit to `/` with Prolific parameters goes straight to the study entry (`/study-entry`) with the query string unchanged; `/` without them is the public home page.
 
 Stop with `docker compose down`. **`docker compose down -v` deletes the database volume (`hco-db-data`), including any
 collected data.** Back it up first with `./scripts/backup_db.sh`.
@@ -154,7 +155,7 @@ The admin token never expires. Change `HCO_ADMIN_PASSWORD` (or `HCO_ADMIN_TOKEN`
 
 ## Study flow
 
-1. **Language** — English or Spanish
+1. **Language** (`/study-entry`) — English or Spanish
 2. **Welcome** — reads the Prolific URL parameters
 3. **Consent** — informed consent
 4. **Guide** — challenge overview, optional demo, and a choice of Practice, Study or Speed Trial

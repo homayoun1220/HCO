@@ -2,6 +2,7 @@ import tasks from './tasks.en'
 import lab from './lab.en'
 import selftest from './selftest.en'
 import leaderboard from './leaderboard.en'
+import site from './site.en'
 
 export default {
   lang: {
@@ -177,6 +178,7 @@ export default {
   lab,
   selftest,
   leaderboard,
+  site,
   widget: {
     title: 'Human check',
     intro: 'Solve one short puzzle to show a person is behind this request.',

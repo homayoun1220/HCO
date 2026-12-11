@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { issueChallenge, submitChallenge, startSession } from '../api'
+import { STUDY_ENTRY } from '../site/routes'
 import { isChallengeDataReady } from '../challengeUtils'
 import Timer from '../components/Timer'
 import ProgressBar from '../components/ProgressBar'
@@ -108,7 +109,7 @@ export default function Study({
         setSessionReady(true)
       } catch (err) {
         console.error('Failed to start session', err)
-        if (!cancelled) navigate('/', { replace: true })
+        if (!cancelled) navigate(STUDY_ENTRY, { replace: true })
       }
     }
 

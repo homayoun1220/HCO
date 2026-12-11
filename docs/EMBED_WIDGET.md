@@ -79,6 +79,8 @@ The demo is a fictional "Example Drop" claim form. Nothing is sent anywhere.
 1. Log in as admin to get `$TOKEN`. Create a client with `"allowed_origins":["http://localhost:8080"]`.
 2. Open `http://localhost:8080/demo/airdrop.html?sitekey=<site_key>`.
 
+The website's **Demo** page (`/widget-demo`) links to this page when the frontend is built with `VITE_DEMO_SITEKEY=<site_key>` (Docker build arg). Leave it empty in production, where `/demo/*` is blocked; the page then says the live demo is for local installations.
+
 **Cross-origin** (the parent page on another origin, as on a real site), with the stack or the dev servers running:
 
 ```bash

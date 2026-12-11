@@ -13,7 +13,7 @@ export function hasPickedLanguageThisSession() {
   return sessionStorage.getItem(LANG_PICKED_KEY) === '1'
 }
 
-/** Page 1 — full-screen language selection (always shown at /). */
+/** Page 1 — study entry: full-screen language selection at /study-entry. */
 export default function Language() {
   const navigate = useNavigate()
   const t = useT()

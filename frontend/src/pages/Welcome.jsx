@@ -4,8 +4,9 @@ import { motion } from 'framer-motion'
 import { useLanguage, LANG_STORAGE_KEY } from '../i18n/LanguageContext'
 import LanguageBar from '../components/LanguageBar'
 import { hasPickedLanguageThisSession } from './Language'
+import { STUDY_ENTRY } from '../site/routes'
 
-/** Page 2 — study intro (only after language pick on /). */
+/** Page 2 — study intro (only after language pick on /study-entry). */
 export default function Welcome({ setProlificPid, setStudyId }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -17,7 +18,7 @@ export default function Welcome({ setProlificPid, setStudyId }) {
   useEffect(() => {
     const storedLang = localStorage.getItem(LANG_STORAGE_KEY)
     if (!hasPickedLanguageThisSession() || (storedLang !== 'en' && storedLang !== 'es')) {
-      navigate('/', { replace: true })
+      navigate(STUDY_ENTRY, { replace: true })
     }
   }, [navigate])
 
