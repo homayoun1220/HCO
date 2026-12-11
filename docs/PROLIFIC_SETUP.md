@@ -23,12 +23,23 @@ FRONTEND_URL=https://your-study-domain.com
 2. **Study link:**
 
 ```
-https://YOUR-DOMAIN/?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}
+https://YOUR-DOMAIN/?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}
 ```
 
    `/` is the public home page, but a visit with Prolific parameters is sent to the
    study entry (`/study-entry`) with the query string unchanged, so existing study
    links keep working. `https://YOUR-DOMAIN/study-entry?PROLIFIC_PID=…` works too.
+
+   The three parameters are carried from the language page to the welcome page
+   and kept for the browser tab (sessionStorage), so they survive a reload. They
+   are stored on the session as `prolific_pid`, `study_id` and
+   `prolific_session_id`, and shown in the admin session list.
+
+   > Builds from 2026-06-27 (`a97e46e`) until this fix dropped the parameters
+   > on the language page, so sessions from that period have an empty
+   > `prolific_pid` and `study_id`. The completion code is the same for every
+   > participant, so those sessions cannot be linked to Prolific participants
+   > from the database alone.
 
 3. **Completion option:** Code  
    Use the same value as `HCO_COMPLETION_CODE`

@@ -40,6 +40,19 @@ def test_start_standard_session_shuffles_all_families(client):
     assert len(data["participant_id"]) == 32
 
 
+def test_standard_session_stores_all_prolific_ids(client, admin_headers):
+    data = start(client, prolific_pid="PID123", study_id="STUDY456", prolific_session_id="SESS789")
+    sessions = client.get("/api/admin/sessions", headers=admin_headers).json()["sessions"]
+    row = next(s for s in sessions if s["session_id"] == data["session_id"])
+    assert (row["prolific_pid"], row["study_id"], row["prolific_session_id"]) == ("PID123", "STUDY456", "SESS789")
+
+
+def test_prolific_session_id_is_optional_and_bounded(client):
+    assert client.post("/api/session/start", json={"prolific_pid": "P"}).status_code == 200
+    r = client.post("/api/session/start", json={"prolific_session_id": "x" * 129})
+    assert r.status_code == 422
+
+
 @pytest.mark.parametrize("family", ["perceptual", "reasoning"])
 def test_start_speed_trial(client, family):
     data = start(client, mode="speed_trial", family=family)

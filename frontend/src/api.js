@@ -14,6 +14,7 @@ export const startSession = (prolificPid, studyId, opts = {}) =>
   api.post('/api/session/start', {
     prolific_pid: prolificPid,
     study_id: studyId,
+    prolific_session_id: opts.prolificSessionId ?? '',
     mode: opts.mode ?? 'standard',
     family: opts.family ?? '',
     ...(opts.accessibility ? { accessibility: opts.accessibility } : {}),

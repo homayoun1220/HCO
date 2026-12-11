@@ -1,26 +1,27 @@
-import { useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useLanguage, LANG_STORAGE_KEY } from '../i18n/LanguageContext'
 import LanguageBar from '../components/LanguageBar'
 import { hasPickedLanguageThisSession } from './Language'
 import { STUDY_ENTRY } from '../site/routes'
+import { captureProlific } from '../prolific'
 
 /** Page 2 — study intro (only after language pick on /study-entry). */
 export default function Welcome({ setProlificPid, setStudyId }) {
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const { search } = useLocation()
   const { t } = useLanguage()
 
-  const prolificPid = params.get('PROLIFIC_PID') || params.get('prolific_pid') || ''
-  const studyId = params.get('STUDY_ID') || params.get('study_id') || ''
+  // From the URL, or saved for this tab on the study entry page.
+  const { prolificPid, studyId } = useMemo(() => captureProlific(search), [search])
 
   useEffect(() => {
     const storedLang = localStorage.getItem(LANG_STORAGE_KEY)
     if (!hasPickedLanguageThisSession() || (storedLang !== 'en' && storedLang !== 'es')) {
-      navigate(STUDY_ENTRY, { replace: true })
+      navigate({ pathname: STUDY_ENTRY, search }, { replace: true })
     }
-  }, [navigate])
+  }, [navigate, search])
 
   if (!hasPickedLanguageThisSession()) {
     return null

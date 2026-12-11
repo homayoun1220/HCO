@@ -1,7 +1,9 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import LanguageSelector from '../components/LanguageSelector'
 import { useT } from '../i18n/LanguageContext'
+import { captureProlific } from '../prolific'
 
 const LANG_PICKED_KEY = 'hco_lang_picked'
 
@@ -16,11 +18,18 @@ export function hasPickedLanguageThisSession() {
 /** Page 1 — study entry: full-screen language selection at /study-entry. */
 export default function Language() {
   const navigate = useNavigate()
+  const { search } = useLocation()
   const t = useT()
+
+  // Keep the Prolific parameters for this tab (they used to be lost here).
+  useEffect(() => {
+    captureProlific(search)
+  }, [search])
 
   const handleSelect = () => {
     markLanguagePicked()
-    navigate('/welcome', { replace: true })
+    // Carry every URL parameter through to the welcome page.
+    navigate({ pathname: '/welcome', search }, { replace: true })
   }
 
   return (
