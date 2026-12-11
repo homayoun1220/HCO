@@ -2,6 +2,7 @@
 
 import hmac
 import json
+import logging
 import os
 import random
 import secrets
@@ -11,8 +12,10 @@ from datetime import datetime
 from contextlib import asynccontextmanager
 from typing import Any, Dict, Optional
 
+import aiosqlite
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 import crypto
@@ -27,6 +30,8 @@ import challenges
 from challenges import staircase, storage
 from privacy import redact_response
 from ratelimit import limiter
+
+log = logging.getLogger("hco.api")
 
 FAMILIES = ["perceptual", "reasoning", "attention", "biometric"]
 TRIALS_PER_FAMILY = 5
@@ -112,6 +117,20 @@ class NicknameRequest(BaseModel):
 @app.get("/api/health")
 async def health():
     return {"status": "ok", "timestamp": time.time()}
+
+
+@app.get("/api/health/ready")
+async def ready():
+    """Readiness for container healthchecks: the database answers a query and
+    the signing keys are loaded. 503 otherwise (no details leak)."""
+    try:
+        async with aiosqlite.connect(db.DB_PATH) as conn:
+            await (await conn.execute("SELECT 1")).fetchone()
+        crypto.keyring()
+    except Exception:
+        log.exception("readiness check failed")
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+    return {"status": "ready", "timestamp": time.time()}
 
 
 @app.get("/api/families")

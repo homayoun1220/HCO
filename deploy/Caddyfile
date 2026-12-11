@@ -1,0 +1,41 @@
+# Production edge: HTTPS (automatic Let's Encrypt certificates) in front of
+# the frontend nginx, which serves the app and proxies /api and /v1.
+# Docs: docs/DEPLOYMENT.md. Variables come from the compose environment.
+{
+	email {$ACME_EMAIL}
+	# Caddy is the edge: it does not trust X-Forwarded-For from clients and
+	# sends the real client IP to nginx in X-Forwarded-For.
+	log {
+		output stdout
+		format json
+	}
+}
+
+{$HCO_DOMAIN} {
+	encode zstd gzip
+
+	# Security headers for every response. Framing rules stay in nginx
+	# (/embed is frameable, the rest is not).
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# The study's voice task needs the microphone on this origin.
+		Permissions-Policy "camera=(), geolocation=(), payment=(), usb=()"
+		-Server
+	}
+
+	# The fictional airdrop demo is for local trials only.
+	@demo path /demo/*
+	respond @demo 404
+
+	reverse_proxy hco-frontend:80 {
+		health_uri /api/health
+		health_interval 30s
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
