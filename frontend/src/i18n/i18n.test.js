@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import en from './en'
 import es from './es'
-import fa from './fa'
 import {
   LANGUAGES,
   PUBLIC_LANGUAGES,
   PUBLIC_LANG_STORAGE_KEY,
   initialPublicLang,
-  textDirection,
   translate,
 } from './LanguageContext'
 
@@ -21,7 +19,7 @@ function leaves(obj, prefix = '') {
 }
 const placeholders = (v) => (Array.isArray(v) ? v.join(' ') : String(v)).match(/\{\{\w+\}\}/g)?.sort() ?? []
 
-describe.each([['es', es], ['fa', fa]])('%s covers the public pages', (code, pack) => {
+describe.each([['es', es]])('%s covers the public pages', (code, pack) => {
   for (const ns of PUBLIC_NAMESPACES) {
     it(`${ns}: every key, same placeholders`, () => {
       for (const [key, value] of leaves(en[ns], `${ns}.`)) {
@@ -35,30 +33,24 @@ describe.each([['es', es], ['fa', fa]])('%s covers the public pages', (code, pac
 })
 
 describe('languages', () => {
-  it('the study still offers English and Spanish only', () => {
+  it('the study and the public pages offer English and Spanish only', () => {
     expect(Object.keys(LANGUAGES)).toEqual(['en', 'es'])
-    expect(Object.keys(PUBLIC_LANGUAGES)).toEqual(['en', 'es', 'fa'])
+    expect(Object.keys(PUBLIC_LANGUAGES)).toEqual(['en', 'es'])
   })
 
-  it('Persian is right-to-left', () => {
-    expect(textDirection('fa')).toBe('rtl')
-    expect(textDirection('en')).toBe('ltr')
-    expect(textDirection('xx')).toBe('ltr')
+  it('falls back to English for unknown languages, including Persian', () => {
+    expect(translate('fa', 'widget.success')).toBe(translate('en', 'widget.success'))
+    expect(translate('xx', 'widget.progress', { passed: 1, quota: 2 })).toBe(translate('en', 'widget.progress', { passed: 1, quota: 2 }))
   })
 
-  it('translates Persian and falls back to English for study-only keys', () => {
-    expect(translate('fa', 'widget.success')).toBe('برای این ساعت تأیید شد.')
-    expect(translate('fa', 'consent.title')).toBe(translate('en', 'consent.title'))
-    expect(translate('fa', 'widget.progress', { passed: 1, quota: 2 })).toBe('1 از 2 معما حل شد')
-  })
-
-  it('picks the public language: stored, then study choice, then browser', () => {
+  it('picks the public language: stored, then study choice, then English', () => {
     const store = (o) => ({ getItem: (k) => o[k] ?? null })
-    expect(initialPublicLang(store({ [PUBLIC_LANG_STORAGE_KEY]: 'fa', hco_lang: 'es' }), 'en-US')).toBe('fa')
-    expect(initialPublicLang(store({ hco_lang: 'es' }), 'fa-IR')).toBe('es')
-    expect(initialPublicLang(store({}), 'fa-IR')).toBe('fa')
-    expect(initialPublicLang(store({}), 'es-ES')).toBe('es')
-    expect(initialPublicLang(store({ [PUBLIC_LANG_STORAGE_KEY]: 'xx' }), 'de')).toBe('en')
-    expect(initialPublicLang(null, undefined)).toBe('en')
+    expect(initialPublicLang(store({ [PUBLIC_LANG_STORAGE_KEY]: 'es', hco_lang: 'en' }))).toBe('es')
+    expect(initialPublicLang(store({ hco_lang: 'es' }))).toBe('es')
+    expect(initialPublicLang(store({}))).toBe('en')
+    // A Persian choice stored before fa was removed falls back to English.
+    expect(initialPublicLang(store({ [PUBLIC_LANG_STORAGE_KEY]: 'fa' }))).toBe('en')
+    expect(initialPublicLang(store({ [PUBLIC_LANG_STORAGE_KEY]: 'xx' }))).toBe('en')
+    expect(initialPublicLang(null)).toBe('en')
   })
 })

@@ -113,7 +113,7 @@ export default function MotTask({ challengeData, onSubmit, disabled }) {
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col items-center gap-4">
-      <p className="text-center text-lg font-medium" dir="auto" data-testid="task-prompt">
+      <p className="text-center text-lg font-medium" data-testid="task-prompt">
         {phase === 'cue'
           ? t('tasks.mot.cue', { n: challengeData.select })
           : phase === 'select'
@@ -138,12 +138,12 @@ export default function MotTask({ challengeData, onSubmit, disabled }) {
         {phase === 'select' && <CursorMark cursor={cursor} w={canvas.w} h={canvas.h} />}
       </div>
       {a11yActive && (
-        <p id="mot-hint" dir="auto" className="text-xs text-gray-500 text-center">
+        <p id="mot-hint" className="text-xs text-gray-500 text-center">
           {t('tasks.a11y.boardHint')}
         </p>
       )}
       {phase === 'select' && (
-        <p dir="auto" className="text-sm text-gray-400">
+        <p className="text-sm text-gray-400">
           {picked.length} / {challengeData.select}
         </p>
       )}

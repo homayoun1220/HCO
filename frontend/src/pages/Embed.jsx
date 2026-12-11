@@ -197,7 +197,7 @@ function EmbedWidget({ params }) {
           <Countdown key={challenge.challenge_id} seconds={challenge.delta_resp} running={phase === 'solving'}
             onExpire={() => submit(entry.timeoutAnswer)} label={t('widget.solve')} unit={t('timer.sec')} />
           <ChallengeErrorBoundary resetKey={challenge.challenge_id}>
-            <div dir="ltr" ref={taskRef}>
+            <div ref={taskRef}>
               <Task challengeData={challenge.challenge} onSubmit={submit} disabled={phase !== 'solving'} />
             </div>
           </ChallengeErrorBoundary>

@@ -1,19 +1,14 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useLanguage } from '../i18n/LanguageContext'
-import { toAsciiDigits } from '../digits'
 
 export default function Reasoning({ challengeData, onSubmit, disabled }) {
-  const { t, lang } = useLanguage()
+  const { t } = useLanguage()
   const [answer, setAnswer] = useState('')
-  // Persian keyboards type ۰-۹, which number inputs refuse: use a numeric
-  // text field there. English and Spanish keep the number input.
-  const persianDigits = lang === 'fa'
-
   const handleSubmit = (e) => {
     e?.preventDefault()
     if (!answer.trim() || disabled) return
-    onSubmit({ answer: toAsciiDigits(answer.trim()) })
+    onSubmit({ answer: answer.trim() })
   }
 
   return (
@@ -39,9 +34,7 @@ export default function Reasoning({ challengeData, onSubmit, disabled }) {
 
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-4 items-center w-full max-w-md">
         <input
-          type={persianDigits ? 'text' : 'number'}
-          inputMode={persianDigits ? 'numeric' : undefined}
-          dir={persianDigits ? 'ltr' : undefined}
+          type="number"
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
           disabled={disabled}

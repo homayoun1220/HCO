@@ -2,12 +2,10 @@
 
 This repository uses a lightweight Git Flow model.
 
-> **Status (December 2026).** This is the intended workflow, not a record of
-> what happened. The `develop` branch has **not** been created. Feature branches
-> (`feature/admin-panel`, `feature/admin-analytics`, `feature/speed-trial-mode`)
-> were merged straight into `main`, and `feature/polygon-integration` has no
-> commits of its own. Until `develop` exists, branch from `main` and merge back
-> into `main`.
+> **Status (December 2026).** The `develop` branch has **not** been created.
+> All work branches from `main` and comes back into `main` through a pull
+> request that is squash-merged (see [Pull requests and squash-merge](#pull-requests-and-squash-merge)).
+> The `develop` flow below is the plan for when a staging server exists.
 
 ## Branches
 
@@ -18,19 +16,44 @@ This repository uses a lightweight Git Flow model.
 | `feature/*` | One branch per feature. Merge into `develop` via PR. | Local / dev only |
 | `hotfix/*` | Urgent production fixes. Merge into `main`, then back into `develop`. | Production VPS |
 
-## Current releases
+## Tags
 
-| Tag | Commit role |
-|-----|-------------|
-| `v1.0.0-study` | Frozen study platform before participation API work (commit `7246729`). This is the only tag in the repository. |
+| Tag | Commit | What it marks |
+|-----|--------|---------------|
+| `v1.0.0-study` | `7246729` | Frozen study platform before the participation API work. |
+| `v2.0.0-platform` | `15c60bf` | Platform merge, PRs #1 to #9: JSON-native challenge data, identity binding, public `/v1` API, participation windows, embed widget, i18n, accessibility and production config. |
 
-A `v1.0.1` tag for the live pilot was planned but never created. Before tagging
-a production deploy, check which commit the VPS actually runs (`git -C ~/HCO
-rev-parse HEAD` on the server) and tag that commit.
+Both are annotated tags on `main`. A `v1.0.1` tag for the live pilot was
+planned but never created. Before tagging a production deploy, check which
+commit the VPS actually runs (`git -C ~/HCO rev-parse HEAD` on the server) and
+tag that commit.
 
 ## Workflow
 
-### Start a new feature
+### Pull requests and squash-merge
+
+This is how changes reach `main` today. One branch per change, one PR per branch:
+
+```bash
+git fetch origin
+git checkout -b fix/short-description origin/main
+# work, commit; run ruff, backend pytest, frontend vitest and the build
+git push -u origin fix/short-description
+gh pr create --base main            # title = the squash commit subject
+gh pr checks <pr> --watch           # CI (.github/workflows) must be green
+gh pr merge <pr> --squash           # one commit on main: "<title> (#<pr>)"
+git push origin --delete fix/short-description
+git checkout main && git pull --ff-only
+git branch -D fix/short-description
+```
+
+- Rebase a branch onto the latest `origin/main` before opening its PR. For a
+  branch stacked on one that was just squash-merged, rebase only its own
+  commits: `git rebase --onto origin/main <old-parent-commit> <branch>`.
+- Do not merge on red CI or with unresolved conflicts.
+- Squash-merge only; `main` has no merge commits from PRs.
+
+### Start a new feature (once `develop` exists)
 
 ```bash
 git checkout develop

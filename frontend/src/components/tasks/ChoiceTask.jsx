@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useT } from '../../i18n/LanguageContext'
 import { useA11y } from '../../A11yContext'
 import { promptText } from './taskText'
-import { toAsciiDigits } from '../../digits'
 
 // Generic multiple-choice task: optional stimulus images (optionally shown only
 // for `exposure_ms`), a prompt, and text or image options. Answer: {choice: i}.
@@ -44,7 +43,7 @@ export default function ChoiceTask({ challengeData, onSubmit, disabled }) {
     const onKey = (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return
       if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA') return
-      const n = Number(toAsciiDigits(e.key))
+      const n = Number(e.key)
       if (Number.isInteger(n) && n >= 1 && n <= Math.min(9, options.length)) {
         e.preventDefault()
         choose(n - 1)
@@ -57,7 +56,7 @@ export default function ChoiceTask({ challengeData, onSubmit, disabled }) {
   return (
     <div className="w-full max-w-xl mx-auto flex flex-col items-center gap-5">
       {showQuestion && (
-        <p className="text-center text-lg font-medium text-white" dir="auto" data-testid="task-prompt">
+        <p className="text-center text-lg font-medium text-white" data-testid="task-prompt">
           {promptText(t, challengeData)}
         </p>
       )}
@@ -126,7 +125,7 @@ export default function ChoiceTask({ challengeData, onSubmit, disabled }) {
         </div>
       )}
       {a11yActive && showQuestion && options.length > 1 && (
-        <p dir="auto" className="text-xs text-gray-500 text-center">
+        <p className="text-xs text-gray-500 text-center">
           {t('tasks.a11y.choiceHint', { n: Math.min(9, options.length) })}
         </p>
       )}

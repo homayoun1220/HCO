@@ -92,8 +92,8 @@ export default function App() {
   )
 }
 
-// Public self-test pages: English, Spanish or Persian (RTL), chosen apart
-// from the study's language.
+// Public self-test pages: English or Spanish, chosen apart from the study's
+// language.
 function PublicPage({ children }) {
   return (
     <PublicLanguageProvider>

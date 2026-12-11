@@ -33,7 +33,7 @@ export default function SearchTask({ challengeData, onSubmit, disabled }) {
   const { cursor, onKeyDown } = useKeyboardCursor({ w, h, enabled: !disabled && !mark, onActivate: onKeyboardTap, resetKey: challengeData })
   return (
     <div className="w-full max-w-md mx-auto flex flex-col items-center gap-4">
-      <p className="text-center text-lg font-medium" dir="auto" data-testid="task-prompt">
+      <p className="text-center text-lg font-medium" data-testid="task-prompt">
         {promptText(t, challengeData)}
       </p>
       <div
@@ -56,7 +56,7 @@ export default function SearchTask({ challengeData, onSubmit, disabled }) {
         {!mark && <CursorMark cursor={cursor} w={w} h={h} />}
       </div>
       {a11yActive && (
-        <p id={hintId} dir="auto" className="text-xs text-gray-500 text-center">
+        <p id={hintId} className="text-xs text-gray-500 text-center">
           {t('tasks.a11y.boardHint')}
         </p>
       )}

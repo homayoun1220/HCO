@@ -1,6 +1,6 @@
 import { PUBLIC_LANGUAGES, useLanguage } from '../i18n/LanguageContext'
 
-// en / es / fa switcher for the public self-test pages.
+// en / es switcher for the public self-test pages.
 export default function PublicLanguageSwitcher() {
   const { lang, setLang, t } = useLanguage()
   return (
@@ -10,7 +10,6 @@ export default function PublicLanguageSwitcher() {
           key={code}
           type="button"
           lang={code}
-          dir={PUBLIC_LANGUAGES[code].dir}
           onClick={() => setLang(code)}
           aria-pressed={lang === code}
           className={`px-3 py-1 rounded-lg border ${

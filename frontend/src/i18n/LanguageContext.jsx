@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import en from './en'
 import es from './es'
-import fa from './fa'
 
 export const LANG_STORAGE_KEY = 'hco_lang'
 export const LANGUAGES = {
@@ -9,20 +8,13 @@ export const LANGUAGES = {
   es: { code: 'es', label: 'Español', flagSrc: '/flags/es.svg', translations: es },
 }
 
-// All translation packs. LANGUAGES (above) lists only the study's languages;
-// Persian is offered on the public self-test and the embed widget only.
-const TRANSLATIONS = { en, es, fa }
+const TRANSLATIONS = { en, es }
 
 export const PUBLIC_LANGUAGES = {
-  en: { code: 'en', label: 'English', dir: 'ltr' },
-  es: { code: 'es', label: 'Español', dir: 'ltr' },
-  fa: { code: 'fa', label: 'فارسی', dir: 'rtl' },
+  en: { code: 'en', label: 'English' },
+  es: { code: 'es', label: 'Español' },
 }
 export const PUBLIC_LANG_STORAGE_KEY = 'hco_public_lang'
-
-export function textDirection(lang) {
-  return PUBLIC_LANGUAGES[lang]?.dir ?? 'ltr'
-}
 
 function getNested(obj, path) {
   return path.split('.').reduce((acc, key) => acc?.[key], obj)
@@ -74,16 +66,14 @@ export function LanguageProvider({ children }) {
   )
 }
 
-// Set <html lang dir> while mounted; restore the previous values after.
+// Set <html lang> while mounted; restore the previous value after.
 function useDocumentLanguage(code) {
   useEffect(() => {
     const el = document.documentElement
-    const prev = { lang: el.lang, dir: el.dir }
+    const prev = el.lang
     el.lang = code
-    el.dir = textDirection(code)
     return () => {
-      el.lang = prev.lang
-      el.dir = prev.dir
+      el.lang = prev
     }
   }, [code])
 }
@@ -91,7 +81,6 @@ function useDocumentLanguage(code) {
 function fixedValue(code, setLang) {
   return {
     lang: code,
-    dir: textDirection(code),
     setLang,
     t: (key, vars) => translate(code, key, vars),
     hasSelectedLanguage: true,
@@ -108,23 +97,21 @@ export function StaticLanguageProvider({ lang, children }) {
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }
 
-export function initialPublicLang(storage, navigatorLanguage) {
+// Stored public choice, then the study's choice, otherwise English.
+export function initialPublicLang(storage) {
   const stored = storage?.getItem(PUBLIC_LANG_STORAGE_KEY)
   if (PUBLIC_LANGUAGES[stored]) return stored
   const study = storage?.getItem(LANG_STORAGE_KEY)
   if (study === 'en' || study === 'es') return study
-  const nav = (navigatorLanguage || '').toLowerCase()
-  if (nav.startsWith('fa')) return 'fa'
-  if (nav.startsWith('es')) return 'es'
   return 'en'
 }
 
-// Language of the public pages (self-test, results, leaderboard): en, es or
-// fa, stored apart from the study's choice so study pages stay as they are.
+// Language of the public pages (self-test, results, leaderboard): en or es,
+// stored apart from the study's choice so study pages stay as they are.
 export function PublicLanguageProvider({ children }) {
   const [code, setCode] = useState(() => {
     try {
-      return initialPublicLang(localStorage, navigator.language)
+      return initialPublicLang(localStorage)
     } catch {
       return 'en'
     }
