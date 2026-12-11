@@ -26,6 +26,10 @@ FRONTEND_URL=https://your-study-domain.com
 https://YOUR-DOMAIN/?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}
 ```
 
+   `/` is the public home page, but a visit with Prolific parameters is sent to the
+   study entry (`/study-entry`) with the query string unchanged, so existing study
+   links keep working. `https://YOUR-DOMAIN/study-entry?PROLIFIC_PID=…` works too.
+
 3. **Completion option:** Code  
    Use the same value as `HCO_COMPLETION_CODE`
 

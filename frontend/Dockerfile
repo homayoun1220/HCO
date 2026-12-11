@@ -12,6 +12,10 @@ RUN npm run flags
 
 ARG VITE_API_URL=
 ENV VITE_API_URL=$VITE_API_URL
+# Optional: public site key for the local airdrop demo link on /widget-demo.
+# Leave empty in production, where /demo/* is blocked.
+ARG VITE_DEMO_SITEKEY=
+ENV VITE_DEMO_SITEKEY=$VITE_DEMO_SITEKEY
 
 RUN npm run build
 

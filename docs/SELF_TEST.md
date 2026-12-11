@@ -1,6 +1,6 @@
 # Public self-test ("Human vs AI")
 
-Route: `/test` (linked from the language page). No Prolific parameters.
+Route: `/test` (linked from the home page, the top navigation and the study's language page). No Prolific parameters.
 
 ## Flow
 

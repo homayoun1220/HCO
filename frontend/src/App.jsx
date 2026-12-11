@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Language from './pages/Language'
 import Welcome from './pages/Welcome'
 import Consent from './pages/Consent'
@@ -14,10 +14,12 @@ import SelfTest from './pages/SelfTest'
 import SelfTestResults from './pages/SelfTestResults'
 import Leaderboard from './pages/Leaderboard'
 import Embed from './pages/Embed'
+import Home from './pages/Home'
+import Developers from './pages/Developers'
+import WidgetDemo from './pages/WidgetDemo'
 import RateLimitBanner from './components/RateLimitBanner'
-import PublicLanguageSwitcher from './components/PublicLanguageSwitcher'
-import { PublicLanguageProvider } from './i18n/LanguageContext'
-import { A11yProvider } from './A11yContext'
+import PublicLayout from './components/PublicLayout'
+import { STUDY_ENTRY } from './site/routes'
 import { loadSession } from './sessionStorage'
 
 export default function App() {
@@ -42,7 +44,9 @@ export default function App() {
     <div className="min-h-screen bg-background text-white font-sans">
       <RateLimitBanner />
       <Routes>
-        <Route path="/" element={<Language />} />
+        <Route path="/" element={<PublicPage><Home /></PublicPage>} />
+        {/* Research study entry (language choice, then /welcome). */}
+        <Route path={STUDY_ENTRY} element={<Language />} />
         <Route path="/welcome" element={<Welcome setProlificPid={setProlificPid} setStudyId={setStudyId} />} />
         <Route path="/consent" element={<Consent />} />
         <Route path="/guide" element={<Guide />} />
@@ -86,21 +90,23 @@ export default function App() {
         <Route path="/test" element={<PublicPage><SelfTest /></PublicPage>} />
         <Route path="/test/results/:sessionId" element={<PublicPage><SelfTestResults /></PublicPage>} />
         <Route path="/leaderboard" element={<PublicPage><Leaderboard /></PublicPage>} />
-        <Route path="*" element={<Language />} />
+        <Route path="/developers" element={<PublicPage><Developers /></PublicPage>} />
+        <Route path="/widget-demo" element={<PublicPage><WidgetDemo /></PublicPage>} />
+        <Route path="*" element={<ToHome />} />
       </Routes>
     </div>
   )
 }
 
-// Public self-test pages: English or Spanish, chosen apart from the study's
-// language.
+// Public website pages: English or Spanish (chosen apart from the study's
+// language), shared navigation and footer.
 function PublicPage({ children }) {
-  return (
-    <PublicLanguageProvider>
-      <A11yProvider>
-        <PublicLanguageSwitcher />
-        {children}
-      </A11yProvider>
-    </PublicLanguageProvider>
-  )
+  return <PublicLayout>{children}</PublicLayout>
+}
+
+// Unknown paths go to the home page, keeping the query string (so a Prolific
+// link with a stray path still reaches the study entry).
+function ToHome() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/', search }} replace />
 }

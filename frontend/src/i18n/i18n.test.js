@@ -10,7 +10,7 @@ import {
 } from './LanguageContext'
 
 // Namespaces shown on the public self-test, results, leaderboard and widget.
-const PUBLIC_NAMESPACES = ['selftest', 'leaderboard', 'tasks', 'perceptual', 'reasoning', 'timer', 'error', 'rateLimit', 'widget', 'publicLang']
+const PUBLIC_NAMESPACES = ['site', 'selftest', 'leaderboard', 'tasks', 'perceptual', 'reasoning', 'timer', 'error', 'rateLimit', 'widget', 'publicLang']
 
 function leaves(obj, prefix = '') {
   return Object.entries(obj).flatMap(([k, v]) =>

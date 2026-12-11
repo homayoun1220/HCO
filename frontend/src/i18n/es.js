@@ -2,6 +2,7 @@ import tasks from './tasks.es'
 import lab from './lab.es'
 import selftest from './selftest.es'
 import leaderboard from './leaderboard.es'
+import site from './site.es'
 
 export default {
   lang: {
@@ -177,6 +178,7 @@ export default {
   lab,
   selftest,
   leaderboard,
+  site,
   widget: {
     title: 'Comprobación humana',
     intro: 'Resuelve un acertijo corto para mostrar que hay una persona detrás de esta solicitud.',
