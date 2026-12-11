@@ -61,13 +61,13 @@ def test_schedule_mixes_families_and_includes_anchor():
 
 
 def test_session_is_flagged_public_and_drops_prolific_ids(client, db_path):
-    s = _start(client, prolific_pid="SHOULD-NOT-BE-STORED", study_id="X")
+    s = _start(client, prolific_pid="SHOULD-NOT-BE-STORED", study_id="X", prolific_session_id="Y")
     assert s["time_limit_s"] == selftest.DURATION_S
     con = sqlite3.connect(db_path)
-    row = con.execute("SELECT dataset, prolific_pid, study_id, mode FROM sessions WHERE id=?",
+    row = con.execute("SELECT dataset, prolific_pid, study_id, prolific_session_id, mode FROM sessions WHERE id=?",
                       (s["session_id"],)).fetchone()
     con.close()
-    assert row == ("public", "", "", "self_test")
+    assert row == ("public", "", "", "", "self_test")
 
 
 def test_selftest_never_in_study_exports_or_stats(client, db_path, admin_headers, fixed_schedule):

@@ -16,7 +16,7 @@ import aiosqlite
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import crypto
 import db
@@ -81,6 +81,8 @@ app.mount("/v1", public_api.v1)
 class SessionStartRequest(BaseModel):
     prolific_pid: str = ""
     study_id: str = ""
+    # Prolific's SESSION_ID URL parameter.
+    prolific_session_id: str = Field(default="", max_length=128)
     mode: str = "standard"
     family: str = ""
     # Self-test only: {reduced_motion, color_safe, screen_reader, keyboard}.
@@ -162,7 +164,7 @@ async def session_start(body: SessionStartRequest, request: Request):
         block_order = [body.family]
     elif body.mode == "self_test":
         # Public "Test yourself": no Prolific fields are kept.
-        body.prolific_pid = body.study_id = ""
+        body.prolific_pid = body.study_id = body.prolific_session_id = ""
         excluded = selftest.excluded_families(body.accessibility)
         block_order = selftest.make_schedule(random.Random(secrets.randbits(64)), exclude=excluded)
     elif body.mode == "lab":
@@ -178,6 +180,7 @@ async def session_start(body: SessionStartRequest, request: Request):
         participant_id=participant_id,
         prolific_pid=body.prolific_pid,
         study_id=body.study_id,
+        prolific_session_id=body.prolific_session_id,
         block_order=block_order,
         mode=body.mode,
     )

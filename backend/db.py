@@ -131,6 +131,9 @@ async def _migrate(db: aiosqlite.Connection) -> None:
     if "nickname" not in columns:
         # Optional, opt-in leaderboard name for public self-test sessions only.
         await db.execute("ALTER TABLE sessions ADD COLUMN nickname TEXT")
+    if "prolific_session_id" not in columns:
+        # Prolific's SESSION_ID URL parameter (one per participant attempt).
+        await db.execute("ALTER TABLE sessions ADD COLUMN prolific_session_id TEXT")
     async with db.execute("PRAGMA table_info(trials)") as cursor:
         trial_columns = {row[1] async for row in cursor}
     # Plugin families: the seed and difficulty regenerate the exact challenge.
@@ -179,19 +182,22 @@ async def create_session(
     study_id: str,
     block_order: List[str],
     mode: str = "standard",
+    prolific_session_id: str = "",
 ) -> None:
     dataset = DATASET_BY_MODE[mode]
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             """
-            INSERT INTO sessions (id, participant_id, prolific_pid, study_id, block_order, started_at, mode, dataset)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO sessions (id, participant_id, prolific_pid, study_id, prolific_session_id,
+                                  block_order, started_at, mode, dataset)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 session_id,
                 participant_id,
                 prolific_pid,
                 study_id,
+                prolific_session_id,
                 json.dumps(block_order),
                 utc_now(),
                 mode,
@@ -536,7 +542,7 @@ async def get_admin_sessions(total_trials: int = 20) -> List[Dict[str, Any]]:
         db.row_factory = aiosqlite.Row
         async with db.execute(
             """
-            SELECT s.id, s.participant_id, s.prolific_pid, s.started_at, s.completed_at, s.mode,
+            SELECT s.id, s.participant_id, s.prolific_pid, s.study_id, s.prolific_session_id, s.started_at, s.completed_at, s.mode,
                    (SELECT COUNT(*) FROM trials t
                     WHERE t.session_id = s.id AND t.status = 'submitted') AS trial_count,
                    (SELECT SUM(passed) FROM trials t
@@ -572,6 +578,8 @@ async def get_admin_sessions(total_trials: int = 20) -> List[Dict[str, Any]]:
                 "session_id": row["id"],
                 "participant_id": row["participant_id"],
                 "prolific_pid": row["prolific_pid"] or "",
+                "study_id": row["study_id"] or "",
+                "prolific_session_id": row["prolific_session_id"] or "",
                 "started_at": row["started_at"],
                 "completed_at": row["completed_at"],
                 "mode": mode,

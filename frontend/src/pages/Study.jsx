@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { issueChallenge, submitChallenge, startSession } from '../api'
 import { STUDY_ENTRY } from '../site/routes'
+import { loadProlific } from '../prolific'
 import { isChallengeDataReady } from '../challengeUtils'
 import Timer from '../components/Timer'
 import ProgressBar from '../components/ProgressBar'
@@ -64,7 +65,11 @@ export default function Study({
   const currentFamily = blockOrder[familyIndex]
 
   const createSession = useCallback(async () => {
-    const { data } = await startSession(prolificPid, studyId)
+    // App state is lost on a reload; this tab's saved Prolific IDs are not.
+    const saved = loadProlific()
+    const { data } = await startSession(prolificPid || saved.prolificPid, studyId || saved.studyId, {
+      prolificSessionId: saved.sessionId,
+    })
     const session = {
       session_id: data.session_id,
       participant_id: data.participant_id,
